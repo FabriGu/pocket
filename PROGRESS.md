@@ -12,8 +12,13 @@ Steps are defined in `PLAN.md`. Tick a box only after `node test.mjs` exits 0 in
 - [x] 5. Citi Bike stations
 - [x] 6. Icons, index, full verify, browser pass
 - [x] 7. review-adversarial pass, fixes, re-verify
-- [ ] 8. Asked → GitHub repo created, pushed, Pages on
-- [ ] 9. CLAUDE.md updated, final report
+- [x] 8. Asked → public repo FabriGu/pocket created, pushed, Pages on (https://fabrigu.github.io/pocket/)
+- [ ] 10. Design system on index + gym, screenshots critiqued
+- [ ] 11. Design applied to subway, tuner, clock, bikes
+- [ ] 12. Icons, launch screens, base-block test, cache bump
+- [ ] 13. review-adversarial pass on the redesign
+- [ ] 14. Pushed, live Pages URL checked incl. offline
+- [ ] 15. CLAUDE.md updated, final report
 
 ## On the phone (Fabrizio)
 

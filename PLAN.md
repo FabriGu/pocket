@@ -68,3 +68,21 @@ Money: $0. Credentials: none (both feeds are keyless; `gh` is already signed in 
 ## Not verifiable from the Mac
 
 Home-screen install, offline launch from the icon, the microphone and location prompts inside a home-screen app, wake lock, and tuner accuracy on a real guitar. These only run on the phone, over HTTPS, so they come after the push.
+
+## Phase 2: visual redesign (added 2026-12-09, from Fabrizio via the orchestrator)
+
+Bar: looks like a shipped iPhone app. One identity across all six pages: system fonts, design tokens, light + dark, safe areas, 44pt targets, native-feeling motion, real icons and launch screens, proper empty states. Design and bulk restyle go through the delegate skill; the orchestrating session verifies by screenshot at 390x844.
+
+Locked decisions:
+13. The shared identity is one `<style id="base">` block, byte-identical in all six pages (test-enforced). Still no shared CSS file: one file per app stays.
+14. Accent per app: gym #FF5A3C, subway #2F6BFF, tuner #12B76A, clock #7C5CFF, bikes #0A9BD6.
+15. Icon glyphs are vendored from Lucide (ISC), recorded in `THIRD-PARTY.md`. PNGs are rendered from `icons/art.html`.
+16. Launch screens are made for the 390x844 @3x iPhones only (12, 13, 14 and their Pro models). Other sizes fall back to the plain system launch.
+
+Steps:
+10. Design system (DESIGN.md + base block) applied to index and gym; screenshots light + dark; critique; fix.
+11. Base block applied to subway, tuner, clock, bikes; screenshots; critique; fix.
+12. Icons, launch screens, test for base-block identity, `sw.js` cache bump.
+13. review-adversarial pass on the redesign, fixes, re-verify.
+14. Push, check the live Pages URL serves all six pages and works offline after first load.
+15. CLAUDE.md updated, final report.
