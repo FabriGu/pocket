@@ -80,7 +80,7 @@ function fmt(ms) {
 <script>
 var $ = function (id) { return document.getElementById(id); };
 var sides = [$('top'), $('bottom')];
-var preset = 3, clock, paused = false, last = 0, lock = null;
+var preset = 3, clock, paused = false, last = 0, lock = null, asking = false;
 
 try { var saved = localStorage.getItem(KEY), p = Number(saved); if (saved !== null && Number.isInteger(p) && p >= 0 && p < PRESETS.length) preset = p; } catch (e) { console.warn(e); }
 
@@ -95,12 +95,19 @@ function running() { return clock.turn >= 0 && clock.flag < 0 && !paused; }
 
 // Keeps the screen on while a clock runs. Not every browser has it; the game still works.
 async function wake() {
+  if (!navigator.wakeLock) { $('msg').textContent = 'This browser cannot keep the screen on. Set Auto-Lock to Never while playing.'; return; }
   try {
-    if (running() && !lock && navigator.wakeLock) {
-      lock = await navigator.wakeLock.request('screen');
-      lock.addEventListener('release', function () { lock = null; });
-    } else if (!running() && lock) { await lock.release(); lock = null; }
-    if (!navigator.wakeLock) $('msg').textContent = 'This browser cannot keep the screen on. Set Auto-Lock to Never while playing.';
+    if (running() && !lock && !asking) {
+      asking = true;
+      var got;
+      try { got = await navigator.wakeLock.request('screen'); } finally { asking = false; }
+      got.addEventListener('release', function () { if (lock === got) lock = null; });
+      lock = got;
+    }
+    if (!running() && lock) {   // also catches a pause that happened while the request was pending
+      var old = lock; lock = null;
+      await old.release();
+    }
   } catch (e) { console.warn('wake lock:', e); }
 }
 
@@ -120,8 +127,8 @@ function reset() {
   draw(); wake();
 }
 
-function step() {
-  var now = performance.now();
+function step(at) {
+  var now = at || performance.now();
   if (running()) { clock = tick(clock, now - last); draw(); if (clock.flag >= 0) wake(); }
   last = now;
 }
@@ -131,7 +138,9 @@ sides.forEach(function (el, i) {
   el.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     if (paused) return;
-    step();                      // charge the time up to this instant to the player who was on move
+    // Charge time up to when the finger landed, not when this handler got to run:
+    // a tap with 20 ms left must not lose to a slow frame.
+    step(e.timeStamp > last && e.timeStamp <= performance.now() ? e.timeStamp : 0);
     clock = press(clock, i);
     draw(); wake();
   });
@@ -158,7 +167,7 @@ document.addEventListener('visibilitychange', function () {
 
 reset();
 last = performance.now();
-setInterval(step, 100);
+setInterval(function () { step(); }, 100);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
 </script>
 </body>

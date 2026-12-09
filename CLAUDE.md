@@ -2,7 +2,7 @@
 
 Single-file home-screen web apps that replace commercial apps on Fabrizio's iPhone: gym log, subway arrivals, guitar tuner, chess clock, Citi Bike stations.
 
-**Status:** active. Built and tested locally 2026-12-09. Not pushed, not on GitHub Pages, not yet on the phone. Current step: see `PROGRESS.md`.
+**Status:** active. Built, tested and reviewed locally 2026-12-09. Not pushed, not on GitHub Pages, not yet on the phone. Current step: see `PROGRESS.md`.
 
 ## Run and verify
 
@@ -35,6 +35,9 @@ No package manager, no lockfile, no build. What is in the repo is what gets serv
 - The station list in `subway.html` is a snapshot of the MTA Subway Stations dataset (data.ny.gov `39hk-dx4f`). New or renamed stations need it pasted in again.
 - Tuner knobs that need a real phone and guitar: `MIN_RMS` (noise gate) and `YIN_THRESHOLD` at the top of the logic block.
 - Gym history is keyed by exercise name. Renaming an exercise in `ROUTINE` orphans its history.
+- Needs a current iPhone (iOS 16.4 or later): the code uses `AbortSignal.timeout` and `replaceChildren` without fallbacks.
+- The gym log shows today's sets of an exercise on every day tab that contains it (Leg press and Romanian deadlift are in both Lower days). That is intended: history is per exercise.
+- Subway does not read `schedule_relationship`, so a trip the feed marks cancelled would still be listed. Not seen in the MTA feed so far.
 - Icons were made once by screenshotting an emoji on a 180×180 coloured page. There is no generator script.
 
 ## Ask me first
@@ -58,3 +61,8 @@ Add a rule each time something goes wrong. Each one names what happened.
 5. **Browser test tools write into the folder the session started in**, not the project. Screenshots landed in another repo. Clean up after a browser pass and never commit those files.
 6. From Fabrizio's other projects: sideloaded native apps stop launching when the signing profile expires (chessYou, 2026-12-15). That is why these are web pages. Do not propose a native wrapper.
 7. From Fabrizio's other projects: uncommitted work piles up across sessions. Commit after each verified step.
+8. **Official data can be wrong.** The MTA station dataset has the two direction labels of 34 St-Hudson Yards (726) swapped. Review caught it; the live feed confirmed it (726N continues to 725N). The row is corrected in `subway.html` and pinned by a test. When the station list is refreshed, re-check every "Last Stop" label against the live feed.
+9. **A dictionary keyed by outside text must be `Object.create(null)`.** An imported exercise named `constructor` made the history view call `.push` on a function. Applies to anything keyed by imported or network strings.
+10. **A service worker shares its cache storage with every project on the same origin.** The first `activate` deleted every cache that was not ours, which on `fabrigu.github.io` would hit other projects. Only delete caches that start with `pocket-`.
+11. **Take the deepest dip, not the first.** Plain YIN read a low E as the E an octave up when the second harmonic was 5x the fundamental, which is what a phone mic does near 82 Hz. `detectPitch` now takes the first dip within `YIN_TOLERANCE` of the deepest one; the test includes that tone shape.
+12. **Every write re-reads storage first** (`commit` in `gym.html`). Saving a startup snapshot let a second open copy of the page erase sets logged in the first. Never write `state` back wholesale.

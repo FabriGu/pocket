@@ -11,7 +11,7 @@ Steps are defined in `PLAN.md`. Tick a box only after `node test.mjs` exits 0 in
 - [x] 4. Chess clock
 - [x] 5. Citi Bike stations
 - [x] 6. Icons, index, full verify, browser pass
-- [ ] 7. review-adversarial pass, fixes, re-verify
+- [x] 7. review-adversarial pass, fixes, re-verify
 - [ ] 8. Asked → GitHub repo created, pushed, Pages on
 - [ ] 9. CLAUDE.md updated, final report
 

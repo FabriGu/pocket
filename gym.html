@@ -150,13 +150,19 @@ function nextDay(log, today) {
   return latest.d === today ? latest.day : ROUTINE[(i + 1) % ROUTINE.length].id;
 }
 
+// '2026-02-31' has the right shape but is not a day.
+function realDate(d) {
+  var p = d.split('-');
+  return ymd(new Date(Number(p[0]), p[1] - 1, Number(p[2]))) === d;
+}
+
 // Checks a parsed export file or stored log. Throws instead of dropping rows:
 // a silent drop would look like a successful import with data missing.
 function cleanLog(arr) {
   if (!Array.isArray(arr)) throw new Error('not a gym log (no list of sets)');
   return arr.map(function (s, i) {
     var ok = s && typeof s === 'object' &&
-      Number.isFinite(s.t) && typeof s.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.d) &&
+      Number.isFinite(s.t) && typeof s.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.d) && realDate(s.d) &&
       typeof s.ex === 'string' && s.ex.length > 0 && s.ex.length <= 80 &&
       Number.isFinite(s.w) && s.w >= 0 && s.w <= 2000 &&
       Number.isInteger(s.r) && s.r >= 1 && s.r <= 500;
@@ -165,15 +171,19 @@ function cleanLog(arr) {
   });
 }
 
-// Union of two logs. Same timestamp + exercise = same set, so importing twice adds nothing.
+// Union of two logs. Only an exact copy of a set (time, exercise, weight, reps)
+// counts as the same set, so importing twice adds nothing and nothing distinct is lost.
+// Object.create(null): an imported exercise could be named 'constructor'.
 function mergeLogs(a, b) {
-  var seen = {}, out = [];
+  var seen = Object.create(null), out = [];
   a.concat(b).forEach(function (s) {
-    var k = s.t + '|' + s.ex;
+    var k = s.t + '|' + s.w + '|' + s.r + '|' + s.ex;
     if (!seen[k]) { seen[k] = 1; out.push(s); }
   });
   return out.sort(function (x, y) { return x.t - y.t; });
 }
+
+function sameSet(a, b) { return a.t === b.t && a.ex === b.ex && a.w === b.w && a.r === b.r; }
 
 function fmtSet(s) { return (s.w ? s.w : 'BW') + '×' + s.r; }
 </script>
@@ -199,23 +209,45 @@ function h(tag, attrs) {
   return e;
 }
 
-function load() {
-  var raw;
-  try { raw = localStorage.getItem(KEY); } catch (e) { banner('Storage is blocked: ' + e.message + '. Nothing will be saved.'); return; }
-  if (!raw) return;
-  try {
-    var s = JSON.parse(raw);
-    state = { log: cleanLog(s.log), pick: s.pick && typeof s.pick === 'object' ? s.pick : {}, exported: s.exported || '' };
-  } catch (e) {
-    // Keep the unreadable data aside so the next save cannot overwrite it.
-    try { localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) {}
-    banner('Saved log could not be read (' + e.message + '). A copy was kept; import your last export.');
-  }
+var blocked = '';      // set when the stored log is unreadable and could not be copied aside: all writes are refused
+var rawStored = null;  // that unreadable text, so Export can still hand it over
+
+function readStored() {
+  var raw = localStorage.getItem(KEY);
+  if (!raw) return { log: [], pick: {}, exported: '' };
+  var s = JSON.parse(raw);
+  return { log: cleanLog(s.log), pick: s.pick && typeof s.pick === 'object' ? s.pick : {}, exported: typeof s.exported === 'string' ? s.exported : '' };
 }
 
-function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+function load() {
+  try { state = readStored(); return; } catch (e) { var why = e.message; }
+  try { rawStored = localStorage.getItem(KEY); } catch (e) {}
+  if (rawStored === null) { blocked = 'Storage is blocked (' + why + '). Nothing can be saved.'; }
+  else {
+    // Set the unreadable data aside so the next save cannot overwrite the only copy.
+    try {
+      localStorage.setItem(KEY + '.corrupt', rawStored);
+      banner('Saved log could not be read (' + why + '). A copy was kept; import your last export.');
+    } catch (e) {
+      blocked = 'Saved log could not be read (' + why + ') and could not be copied aside. Saving is off so it is not overwritten. Tap Export to get the raw data out.';
+    }
+  }
+  if (blocked) banner(blocked);
+}
+
+// Every change goes through here. It re-reads storage first, so a second open
+// copy of the page cannot overwrite sets it has not seen, and memory only
+// changes once the write has succeeded.
+function commit(change) {
+  if (blocked) { banner(blocked); return false; }
+  var next;
+  try { next = readStored(); }
+  catch (e) { banner('NOT SAVED: the stored log could not be read (' + e.message + '). Close and reopen the app.'); return false; }
+  change(next);
+  try { localStorage.setItem(KEY, JSON.stringify(next)); }
   catch (e) { banner('NOT SAVED: ' + e.message + '. Export the log now.'); return false; }
+  state = next;
+  return true;
 }
 
 function nice(d) {
@@ -250,17 +282,17 @@ function render() {
       var wv = w.value === '' ? 0 : Number(w.value), rv = Number(r.value);
       if (!Number.isFinite(wv) || wv < 0 || wv > 2000) { banner('Weight must be 0–2000 lb.'); return; }
       if (!Number.isInteger(rv) || rv < 1 || rv > 500) { banner('Reps must be a whole number, 1 or more.'); return; }
-      banner('');
-      state.log.push({ t: Date.now(), d: ymd(new Date()), day: day, ex: name, w: wv, r: rv });
+      var entry = { t: Date.now(), d: ymd(new Date()), day: day, ex: name, w: wv, r: rv };
+      if (!commit(function (s) { s.log.push(entry); })) return;
       delete drafts[name];
-      if (!save()) return;
+      banner('');
       render();
     };
     return h('section', { class: 'card' + (cur.length >= x.sets ? ' done' : '') },
       h('div', { class: 'top' },
         h('button', { class: 'name', 'aria-label': name + (x.opts.length > 1 ? ', tap to swap exercise' : ''), onclick: function () {
           if (x.opts.length < 2) return;
-          state.pick[slot] = ((state.pick[slot] || 0) + 1) % x.opts.length; save(); render();
+          if (commit(function (s) { s.pick[slot] = ((s.pick[slot] || 0) + 1) % x.opts.length; })) render();
         } }, name, x.opts.length > 1 ? h('small', null, ' ⇄') : null),
         h('span', { class: 'target' }, x.target)),
       h('div', { class: 'last' },
@@ -269,17 +301,17 @@ function render() {
       cur.length ? h('div', { class: 'sets' }, cur.map(function (s) {
         return h('button', { 'aria-label': 'delete set ' + fmtSet(s), onclick: function () {
           if (!confirm('Delete ' + name + ' ' + fmtSet(s) + '?')) return;
-          state.log = state.log.filter(function (o) { return o !== s; }); save(); render();
+          if (commit(function (st) { st.log = st.log.filter(function (o) { return !sameSet(o, s); }); })) render();
         } }, fmtSet(s));
       })) : null,
       h('div', { class: 'entry' }, step(w, -5), w, step(w, 5), h('span', null, '×'), step(r, -1), r, step(r, 1)),
       h('button', { class: 'log', onclick: add }, 'Log set ' + (cur.length + 1)));
   }));
 
-  var days = {};
+  var days = Object.create(null);   // keys come from stored and imported data
   state.log.forEach(function (s) { (days[s.d] = days[s.d] || []).push(s); });
   $('hist').replaceChildren.apply($('hist'), Object.keys(days).sort().reverse().map(function (d) {
-    var by = {};
+    var by = Object.create(null);
     days[d].sort(function (a, b) { return a.t - b.t; }).forEach(function (s) { (by[s.ex] = by[s.ex] || []).push(fmtSet(s)); });
     return h('div', { class: 'day' }, h('b', null, nice(d)),
       Object.keys(by).map(function (n) { return h('div', null, n + ': ' + by[n].join(' · ')); }));
@@ -291,12 +323,14 @@ function render() {
 }
 
 $('export').onclick = async function () {
-  var name = 'gym-log-' + ymd(new Date()) + '.json';
-  var file = new File([JSON.stringify({ app: 'pocket.gym', v: 1, exported: new Date().toISOString(), log: state.log }, null, 1)], name, { type: 'application/json' });
+  var raw = blocked && rawStored !== null;   // unreadable log: hand over exactly what is stored
+  var name = 'gym-log-' + (raw ? 'raw-' : '') + ymd(new Date()) + '.json';
+  var text = raw ? rawStored : JSON.stringify({ app: 'pocket.gym', v: 1, exported: new Date().toISOString(), log: state.log }, null, 1);
+  var file = new File([text], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
     else h('a', { href: URL.createObjectURL(file), download: name }).click();
-    state.exported = ymd(new Date()); save(); render();
+    if (!raw && commit(function (s) { s.exported = ymd(new Date()); })) render();
   } catch (e) {
     if (e.name !== 'AbortError') banner('Export failed: ' + e.message);
   }
@@ -306,19 +340,20 @@ $('import').onclick = function () { $('file').click(); };
 $('file').onchange = async function () {
   var f = this.files[0]; this.value = '';
   if (!f) return;
-  try {
-    var incoming = cleanLog(JSON.parse(await f.text()).log);
-    var before = state.log.length;
-    var merged = mergeLogs(state.log, incoming);
-    var old = state.log;
-    state.log = merged;
-    if (!save()) { state.log = old; return; }
-    banner(''); render();
-    alert('Imported ' + (merged.length - before) + ' new sets (' + incoming.length + ' in file).');
-  } catch (e) {
-    banner('Import failed: ' + e.message + '. Nothing was changed.');
-  }
+  var incoming, added = 0;
+  try { incoming = cleanLog(JSON.parse(await f.text()).log); }
+  catch (e) { banner('Import failed: ' + e.message + '. Nothing was changed.'); return; }
+  if (!commit(function (s) { var before = s.log.length; s.log = mergeLogs(s.log, incoming); added = s.log.length - before; })) return;
+  banner(''); render();
+  alert('Imported ' + added + ' new sets (' + incoming.length + ' in file).');
 };
+
+// Back from the background, or a new day since the screen was drawn: show what is stored now.
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible' || blocked) return;
+  try { state = readStored(); } catch (e) { banner('Stored log could not be read: ' + e.message); return; }
+  render();
+});
 
 load();
 day = nextDay(state.log, ymd(new Date()));

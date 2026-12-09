@@ -56,7 +56,9 @@ h3{font-size:14px;color:var(--dim);margin:14px 0 4px;font-weight:400}
 </details>
 
 <!-- id|name|borough|daytime routes|feeds|northbound label|southbound label
-     From the MTA Subway Stations dataset (data.ny.gov 39hk-dx4f), fetched 2026-12-09. -->
+     From the MTA Subway Stations dataset (data.ny.gov 39hk-dx4f), fetched 2026-12-09.
+     One correction: the dataset has the two labels of 726 (34 St-Hudson Yards) swapped.
+     In the live feed 726N trains continue to 725N (Queens) and 726S trains end. -->
 <script id="stations" type="text/plain">
 L06|1 Av|M|L|l|West Side|Brooklyn
 119|103 St|M|1||Uptown|Downtown
@@ -153,7 +155,7 @@ R04|30 Av|Q|N W|nqrw|Astoria|Manhattan
 716|33 St-Rawson St|Q|7||Outbound|Manhattan
 D17|34 St-Herald Sq|M|B D F M|bdfm|Uptown|Downtown
 R17|34 St-Herald Sq|M|N Q R W|nqrw|Uptown|Downtown
-726|34 St-Hudson Yards|M|7||Last Stop|Queens
+726|34 St-Hudson Yards|M|7||Queens|Last Stop
 128|34 St-Penn Station|M|1 2 3||Uptown|Downtown
 A28|34 St-Penn Station|M|A C E|ace|Uptown|Downtown
 R06|36 Av|Q|N W|nqrw|Astoria|Manhattan
@@ -672,7 +674,7 @@ function minutes(time, now) { return Math.max(0, Math.floor((time - now) / 60));
 
 function cleanPins(pins, stations) {
   if (!Array.isArray(pins)) return [];
-  var ok = {};
+  var ok = Object.create(null);
   stations.forEach(function (s) { ok[s.id] = 1; });
   return pins.filter(function (id, i) { return typeof id === 'string' && ok[id] && pins.indexOf(id) === i; });
 }
@@ -680,14 +682,14 @@ function cleanPins(pins, stations) {
 
 <script>
 var STATIONS = parseStations(document.getElementById('stations').textContent);
-var BY_ID = {};
+var BY_ID = Object.create(null);
 STATIONS.forEach(function (s) { BY_ID[s.id] = s; });
 var COLOR = { 1: '#EE352E', 2: '#EE352E', 3: '#EE352E', 4: '#00933C', 5: '#00933C', 6: '#00933C', 7: '#B933AD',
   A: '#0039A6', C: '#0039A6', E: '#0039A6', B: '#FF6319', D: '#FF6319', F: '#FF6319', M: '#FF6319',
   G: '#6CBE45', J: '#996633', Z: '#996633', L: '#808488', N: '#FCCC0A', Q: '#FCCC0A', R: '#FCCC0A', W: '#FCCC0A',
   S: '#808183', SIR: '#0039A6' };
 var STALE_S = 300;     // older than this, a failed feed's last data is hidden rather than shown as live
-var pins = [];
+var pins = [], pinError = '';
 var feeds = {};        // feed key -> {data, at (ms), error}
 var $ = function (id) { return document.getElementById(id); };
 
@@ -715,8 +717,8 @@ function loadPins() {
   catch (e) { pins = []; console.warn('pins not readable:', e); }
 }
 function savePins() {
-  try { localStorage.setItem(KEY, JSON.stringify({ pins: pins })); }
-  catch (e) { setStatus('Pins not saved: ' + e.message, true); }
+  try { localStorage.setItem(KEY, JSON.stringify({ pins: pins })); pinError = ''; }
+  catch (e) { pinError = 'Stations NOT saved (' + e.message + '); they will be back as before on the next open.'; }
 }
 
 function setStatus(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
@@ -763,6 +765,8 @@ function render() {
     setStatus('Updated ' + (age < 60 ? age + ' s' : Math.floor(age / 60) + ' min') + ' ago' +
       (errors.length ? ' · last refresh failed (' + feeds[errors[0]].error + ')' : ''), errors.length > 0);
   }
+
+  if (pinError) setStatus(pinError, true);
 
   $('main').replaceChildren.apply($('main'), pins.map(function (id) {
     var st = BY_ID[id];

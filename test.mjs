@@ -123,6 +123,19 @@ test('gym: import rejects bad files instead of dropping rows', () => {
   }
 });
 
+test('gym: import keeps distinct sets, impossible dates and odd names are handled', () => {
+  const g = logic('gym.html');
+  const a = set('2026-12-01', 'Leg press', 140, 10, 50), b = { ...a, w: 150 };
+  assert.equal(g.mergeLogs([a], [b]).length, 2, 'same instant, different weight: both kept');
+  assert.equal(g.mergeLogs([a, b], [a, b]).length, 2);
+  assert.throws(() => g.cleanLog([{ ...a, d: '2026-02-31' }]), /not valid/);
+  assert.throws(() => g.cleanLog([{ ...a, d: '2026-13-01' }]), /not valid/);
+  const odd = ['constructor', '__proto__', 'toString'].map((ex, i) => set('2026-12-01', ex, 10, 5, 60 + i));
+  assert.equal(g.mergeLogs(odd, odd).length, 3);
+  assert.equal(g.sameSet(a, { ...a }), true);
+  assert.equal(g.sameSet(a, b), false);
+});
+
 test('gym: local date, not UTC', () => {
   const g = logic('gym.html');
   assert.equal(g.ymd(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
@@ -146,6 +159,8 @@ test('subway: station list parses, ids unique, every feed name is real', () => {
   const bedford = st.find(x => x.id === 'L08');
   assert.deepEqual(bedford, { id: 'L08', name: 'Bedford Av', boro: 'Bk', routes: ['L'], feeds: ['l'], north: 'Manhattan', south: 'Outbound' });
   assert.deepEqual(st.find(x => x.id === '127').feeds, ['']);       // Times Sq 1/2/3: the unnamed feed
+  // The MTA dataset has these two swapped; the live feed shows 726N continuing to Queens.
+  assert.deepEqual([st.find(x => x.id === '726').north, st.find(x => x.id === '726').south], ['Queens', 'Last Stop']);
   assert.equal(s.feedUrl(''), 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs');
   assert.equal(s.feedUrl('l'), 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l');
 });
@@ -174,8 +189,7 @@ for (const [file, routes] of [['tests/gtfs-l.bin', ['L']], ['tests/gtfs-ace.bin'
     // Independent of the decoder: a stop_time_update's stop id sits in the file
     // as the bytes 0x22 0x04 + four characters. Count those with a plain search.
     const raw = (Buffer.from(buf).toString('latin1').match(/"\x04[A-Z0-9]{3}[NS]/g) || []).length;
-    assert(feed.arrivals.length <= raw && feed.arrivals.length >= raw * 0.95, `decoded ${feed.arrivals.length} of ${raw} stop ids`);
-    console.log(`     (${feed.arrivals.length} arrivals decoded, ${raw} stop ids found by byte search)`);
+    assert.equal(feed.arrivals.length, raw, `decoded ${feed.arrivals.length} of ${raw} stop ids`);
   });
 }
 
@@ -232,7 +246,8 @@ function tone(hz, sampleRate, harmonics, n = 4096, phase = 0.3) {
 test('tuner: finds every open string within 2 cents, at both phone sample rates', () => {
   const t = logic('tuner.html');
   for (const sr of [48000, 44100]) for (const [name, hz] of plain(t.STRINGS)) {
-    for (const shape of [[1], [1, 0.6, 0.4, 0.2], [0.3, 1, 0.5, 0.3]]) {   // pure, bright, weak fundamental
+    // pure, bright, weak fundamental, and second harmonic 5x the fundamental (a phone mic on a low string)
+    for (const shape of [[1], [1, 0.6, 0.4, 0.2], [0.3, 1, 0.5, 0.3], [0.2, 1], [0.2, 1, 0.5]]) {
       const got = t.detectPitch(tone(hz, sr, shape), sr);
       const off = t.cents(got, hz);
       assert(Math.abs(off) < 2, `${name} @${sr} ${JSON.stringify(shape)}: got ${got.toFixed(2)} Hz (${off.toFixed(1)} cents)`);

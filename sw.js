@@ -15,7 +15,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      // Only our own old caches: other projects on the same github.io origin keep theirs.
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('pocket-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -25,14 +26,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(async cache => {
-    const hit = await cache.match(e.request, { ignoreSearch: true });
-    const net = fetch(e.request).then(r => {
-      if (r.ok) cache.put(e.request, r.clone());
-      return r;
-    });
-    if (!hit) return net;
-    net.catch(() => {}); // offline: the cached copy is the answer
-    return hit;
+  const key = url.origin + url.pathname;   // one entry per file, whatever the query string
+  const fresh = caches.open(CACHE).then(cache => fetch(e.request).then(async r => {
+    if (r.ok) await cache.put(key, r.clone()).catch(err => console.warn('cache not updated:', err));
+    return r;
   }));
+  e.waitUntil(fresh.catch(() => {}));      // stay alive until the cache is refreshed; offline is fine
+  e.respondWith(caches.open(CACHE).then(cache => cache.match(key)).then(hit => hit || fresh));
 });

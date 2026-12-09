@@ -56,7 +56,10 @@ var MIN_HZ = 60, MAX_HZ = 500;   // a slack low E is about 70 Hz, a sharp high E
 // Calibration: raise if the needle moves in a quiet room, lower if a softly
 // plucked string is ignored. Phone mics differ.
 var MIN_RMS = 0.008;
-var YIN_THRESHOLD = 0.15;
+var YIN_THRESHOLD = 0.15;   // no dip below this: no pitch
+// A dip counts as the period only if it is this close to the deepest dip. Stops
+// a loud second harmonic (phone mics are weak near 82 Hz) reading an octave high.
+var YIN_TOLERANCE = 0.02;
 var IN_TUNE_CENTS = 5;
 
 // Fundamental of `buf` (Float32Array, mono) in Hz, or 0 when there is no clear pitch.
@@ -78,8 +81,11 @@ function detectPitch(buf, sampleRate) {
     sum += s;
     d[tau] = sum ? s * tau / sum : 1;   // cumulative-mean-normalised difference
   }
+  var best = 1;
+  for (tau = tauMin; tau <= tauMax; tau++) if (d[tau] < best) best = d[tau];
+  if (best >= YIN_THRESHOLD) return 0;
   for (tau = tauMin; tau < tauMax; tau++) {
-    if (d[tau] < YIN_THRESHOLD) {
+    if (d[tau] <= best + YIN_TOLERANCE) {   // first dip about as deep as the deepest = shortest true period
       while (tau + 1 < tauMax && d[tau + 1] < d[tau]) tau++;   // walk down to the bottom of the dip
       var a = d[tau - 1], b = d[tau], c = d[tau + 1];
       var bend = a - 2 * b + c;
@@ -111,6 +117,7 @@ function median(list) {
 <script>
 var $ = function (id) { return document.getElementById(id); };
 var ctx, stream, analyser, buf, raf, locked = -1, recent = [], quiet = 0;
+var session = 0, pending = false;   // session changes on every start and stop; a start that finishes under an old one cleans up
 
 STRINGS.forEach(function (s, i) {
   var b = document.createElement('button');
@@ -144,6 +151,7 @@ function show(hz) {
 }
 
 function loop() {
+  if (!analyser) return;
   raf = requestAnimationFrame(loop);
   analyser.getFloatTimeDomainData(buf);
   var hz = detectPitch(buf, ctx.sampleRate);
@@ -153,6 +161,7 @@ function loop() {
 }
 
 function stop() {
+  session++; pending = false;
   cancelAnimationFrame(raf);
   if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
   if (ctx) ctx.close().catch(function () {});
@@ -167,18 +176,26 @@ async function start() {
     $('msg').textContent = 'No microphone access here. The page must be opened over https.';
     return;
   }
+  var my = ++session, s = null, c = null;
+  pending = true;
+  $('start').textContent = 'Cancel';
   try {
     // The phone's voice processing treats a sustained string as noise and fades it out.
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    await ctx.resume();
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 4096;
-    buf = new Float32Array(analyser.fftSize);
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    c = new (window.AudioContext || window.webkitAudioContext)();
+    await c.resume();
+    if (my !== session) throw new Error('stopped while starting');
+    var a = c.createAnalyser();
+    a.fftSize = 4096;
+    buf = new Float32Array(a.fftSize);
+    c.createMediaStreamSource(s).connect(a);
+    stream = s; ctx = c; analyser = a; pending = false;
     $('start').textContent = 'Stop';
     loop();
   } catch (e) {
+    if (s) s.getTracks().forEach(function (t) { t.stop(); });   // never leave the microphone open
+    if (c) c.close().catch(function () {});
+    if (my !== session) return;                                  // stopped or restarted meanwhile: nothing to report
     stop();
     $('msg').textContent =
       e.name === 'NotAllowedError' ? 'Microphone is blocked. Allow it in Settings → Apps → Safari → Microphone, then tap Start again.' :
@@ -187,9 +204,9 @@ async function start() {
   }
 }
 
-$('start').onclick = function () { if (analyser) stop(); else start(); };
+$('start').onclick = function () { if (analyser || pending) stop(); else start(); };
 // Let go of the microphone when the app goes to the background.
-document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible' && analyser) stop(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible' && (analyser || pending)) stop(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
 </script>
 </body>
