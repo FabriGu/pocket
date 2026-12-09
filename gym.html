@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gym</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym">
+<meta name="theme-color" content="#0e0f11">
+<link rel="apple-touch-icon" href="icons/gym.png">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--acc:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,system-ui,sans-serif;
+  padding:0 12px calc(env(safe-area-inset-bottom) + 32px);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;touch-action:manipulation}
+button:active{filter:brightness(1.4)}
+#tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+  background:var(--bg);padding:calc(env(safe-area-inset-top) + 10px) 0 10px}
+#tabs button{padding:8px 2px;white-space:nowrap}
+#tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04130a;font-weight:600}
+#banner{background:#3b1212;border:1px solid var(--bad);border-radius:10px;padding:10px;margin-bottom:10px}
+#banner:empty{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.card.done{border-color:#27603d}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.name{background:none;border:0;padding:0;min-height:0;text-align:left;font-weight:600;font-size:17px}
+.name small{color:var(--dim);font-weight:400}
+.target{color:var(--dim);white-space:nowrap}
+.last{color:var(--dim);font-size:14px;margin:4px 0}
+.up{color:var(--warn)}
+.sets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.sets button{min-height:36px;padding:4px 10px;border-color:#27603d;color:var(--acc)}
+.entry{display:grid;grid-template-columns:44px 1fr 44px 14px 44px 1fr 44px;gap:4px;align-items:center;margin-top:8px}
+.entry input{width:100%;min-height:44px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0}
+.entry span{text-align:center;color:var(--dim)}
+.log{width:100%;margin-top:8px;background:#14351f;border-color:#27603d;font-weight:600}
+details{margin-top:18px}
+summary{padding:10px 0;color:var(--dim)}
+.day{margin:10px 0}
+.day b{display:block}
+.day div{color:var(--dim);font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.note{color:var(--dim);font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="tabs"></div>
+<div id="banner" role="alert"></div>
+<main id="main"></main>
+<details id="history"><summary>History</summary><div id="hist"></div></details>
+<div class="tools">
+  <button id="export">Export log</button>
+  <button id="import">Import log</button>
+  <input id="file" type="file" accept="application/json,.json" hidden>
+</div>
+<p class="note" id="note"></p>
+
+<script id="logic">
+// Pure logic, no DOM. test.mjs runs this block under Node.
+// Source of the routine: lean-gym-coach/docs/ROUTINE.md §4. Weights are lb, total load.
+// opts[0] is the listed lift, the rest are its swaps. History is kept per name,
+// because loads are not comparable across machines or between barbell and dumbbells.
+var KEY = 'pocket.gym.v1';
+function ex(opts, sets, lo, hi, target) {
+  return { opts: opts, sets: sets, lo: lo, hi: hi, target: target || sets + ' × ' + lo + '–' + hi };
+}
+var ROUTINE = [
+  { id: 'UA', name: 'Upper A', ex: [
+    ex(['Bench press (barbell)', 'Bench press (DB)', 'Chest-press machine'], 3, 6, 8),
+    ex(['Lat pulldown', 'Assisted pull-up'], 3, 8, 10),
+    ex(['Seated cable row', 'Chest-supported row machine'], 3, 8, 10),
+    ex(['Overhead DB press', 'Shoulder-press machine'], 2, 8, 10),
+    ex(['Lateral raise', 'Cable lateral'], 2, 12, 15),
+    ex(['EZ-bar curl', 'Machine curl'], 2, 10, 12),
+    ex(['Rope pushdown', '1-arm pushdown', 'Dips (assisted)'], 2, 12, 15),
+  ] },
+  { id: 'LA', name: 'Lower A', ex: [
+    ex(['Back squat', 'Smith squat', 'Hack squat'], 3, 6, 8),
+    ex(['Romanian deadlift', 'Hip-thrust machine'], 3, 8, 10),
+    ex(['Leg press', 'Bulgarian split squat'], 2, 10, 12),
+    ex(['Leg curl', 'Nordic (assisted)'], 2, 10, 12),
+    ex(['Standing calf raise', 'Seated calf raise'], 3, 12, 15),
+    ex(['Hanging leg raise', 'Cable crunch'], 3, 1, 20, '3 × max (≤20)'),
+  ] },
+  { id: 'UB', name: 'Upper B', ex: [
+    ex(['Incline DB press', 'Incline machine'], 3, 8, 12),
+    ex(['Neutral-grip pulldown', 'Pull-up', 'Machine pullover'], 3, 8, 12),
+    ex(['1-arm DB row', 'Low cable row'], 3, 10, 12),
+    ex(['Chest fly machine', 'Cable fly'], 2, 12, 15),
+    ex(['Reverse pec-deck', 'Face pull'], 2, 12, 15),
+    ex(['Reverse-grip curl', 'Hammer curl'], 2, 10, 12),
+    ex(['Overhead cable triceps ext.', 'Skull crusher'], 2, 12, 15),
+  ] },
+  { id: 'LB', name: 'Lower B', ex: [
+    ex(['Romanian deadlift', 'Trap-bar deadlift', 'Back extension (loaded)'], 3, 6, 8),
+    ex(['Leg press', 'Front squat', 'Goblet squat'], 3, 8, 12),
+    ex(['Walking lunge', 'Step-up'], 2, 10, 10, '2 × 10/leg'),
+    ex(['Leg extension', 'Sissy squat'], 2, 12, 15),
+    ex(['Back extension'], 2, 12, 15),
+    ex(['KB around-the-world', 'Pallof press'], 2, 10, 10, '2 × 10/dir'),
+  ] },
+];
+
+// A log entry is one set: {t: ms timestamp, d: 'YYYY-MM-DD' local, day: 'UA', ex: name, w: lb, r: reps}
+
+function ymd(dt) {
+  var p = function (n) { return String(n).padStart(2, '0'); };
+  return dt.getFullYear() + '-' + p(dt.getMonth() + 1) + '-' + p(dt.getDate());
+}
+
+function setsOn(log, name, d) {
+  return log.filter(function (s) { return s.ex === name && s.d === d; })
+            .sort(function (a, b) { return a.t - b.t; });
+}
+
+// Most recent day before `today` on which this exercise was logged.
+function lastTime(log, name, today) {
+  var d = '';
+  log.forEach(function (s) { if (s.ex === name && s.d < today && s.d > d) d = s.d; });
+  return d ? { d: d, sets: setsOn(log, name, d) } : null;
+}
+
+// What to put in the inputs for the next set. Weight follows today's previous
+// set (so a bump carries on), reps follow the same set number last time.
+function prefill(log, name, today) {
+  var cur = setsOn(log, name, today), last = lastTime(log, name, today);
+  var prev = cur[cur.length - 1];
+  var then = last && (last.sets[cur.length] || last.sets[last.sets.length - 1]);
+  if (!prev && !then) return { w: '', r: '' };
+  return { w: (prev || then).w, r: (then || prev).r };
+}
+
+// Double progression (ROUTINE.md §6): every set at the top of the range → add weight.
+function shouldAddWeight(last, def) {
+  return !!last && last.sets.length >= def.sets &&
+    last.sets.every(function (s) { return s.r >= def.hi; });
+}
+
+// Which day to open on: the one already started today, else the one after the last logged.
+function nextDay(log, today) {
+  var latest = null;
+  log.forEach(function (s) { if (s.day && (!latest || s.t > latest.t)) latest = s; });
+  var i = latest ? ROUTINE.findIndex(function (d) { return d.id === latest.day; }) : -1;
+  if (i < 0) return ROUTINE[0].id;
+  return latest.d === today ? latest.day : ROUTINE[(i + 1) % ROUTINE.length].id;
+}
+
+// Checks a parsed export file or stored log. Throws instead of dropping rows:
+// a silent drop would look like a successful import with data missing.
+function cleanLog(arr) {
+  if (!Array.isArray(arr)) throw new Error('not a gym log (no list of sets)');
+  return arr.map(function (s, i) {
+    var ok = s && typeof s === 'object' &&
+      Number.isFinite(s.t) && typeof s.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(s.d) &&
+      typeof s.ex === 'string' && s.ex.length > 0 && s.ex.length <= 80 &&
+      Number.isFinite(s.w) && s.w >= 0 && s.w <= 2000 &&
+      Number.isInteger(s.r) && s.r >= 1 && s.r <= 500;
+    if (!ok) throw new Error('set ' + (i + 1) + ' is not valid');
+    return { t: s.t, d: s.d, day: typeof s.day === 'string' ? s.day.slice(0, 4) : '', ex: s.ex, w: s.w, r: s.r };
+  });
+}
+
+// Union of two logs. Same timestamp + exercise = same set, so importing twice adds nothing.
+function mergeLogs(a, b) {
+  var seen = {}, out = [];
+  a.concat(b).forEach(function (s) {
+    var k = s.t + '|' + s.ex;
+    if (!seen[k]) { seen[k] = 1; out.push(s); }
+  });
+  return out.sort(function (x, y) { return x.t - y.t; });
+}
+
+function fmtSet(s) { return (s.w ? s.w : 'BW') + '×' + s.r; }
+</script>
+
+<script>
+var state = { log: [], pick: {}, exported: '' };
+var drafts = {};       // exercise name -> {w, r} typed but not logged yet
+var day;               // open tab id
+var $ = function (id) { return document.getElementById(id); };
+
+function banner(msg) { $('banner').textContent = msg; }
+
+function h(tag, attrs) {
+  var e = document.createElement(tag);
+  for (var k in attrs || {}) {
+    if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'class') e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) {
+    if (c != null && c !== false) e.append(c);   // strings become text nodes, never HTML
+  });
+  return e;
+}
+
+function load() {
+  var raw;
+  try { raw = localStorage.getItem(KEY); } catch (e) { banner('Storage is blocked: ' + e.message + '. Nothing will be saved.'); return; }
+  if (!raw) return;
+  try {
+    var s = JSON.parse(raw);
+    state = { log: cleanLog(s.log), pick: s.pick && typeof s.pick === 'object' ? s.pick : {}, exported: s.exported || '' };
+  } catch (e) {
+    // Keep the unreadable data aside so the next save cannot overwrite it.
+    try { localStorage.setItem(KEY + '.corrupt', raw); } catch (e2) {}
+    banner('Saved log could not be read (' + e.message + '). A copy was kept; import your last export.');
+  }
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch (e) { banner('NOT SAVED: ' + e.message + '. Export the log now.'); return false; }
+}
+
+function nice(d) {
+  var p = d.split('-');
+  return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function render() {
+  var today = ymd(new Date());
+  var def = ROUTINE.find(function (d) { return d.id === day; });
+
+  $('tabs').replaceChildren.apply($('tabs'), ROUTINE.map(function (d) {
+    return h('button', { 'aria-pressed': String(d.id === day), onclick: function () { day = d.id; render(); scrollTo(0, 0); } }, d.name);
+  }));
+
+  $('main').replaceChildren.apply($('main'), def.ex.map(function (x, i) {
+    var slot = day + '.' + i;
+    var name = x.opts[state.pick[slot] % x.opts.length || 0];
+    var last = lastTime(state.log, name, today);
+    var cur = setsOn(state.log, name, today);
+    var val = drafts[name] || prefill(state.log, name, today);
+    var w = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', placeholder: 'lb', 'aria-label': name + ' weight in lb', value: val.w });
+    var r = h('input', { type: 'number', inputmode: 'numeric', step: '1', min: '1', placeholder: 'reps', 'aria-label': name + ' reps', value: val.r });
+    var keep = function () { drafts[name] = { w: w.value, r: r.value }; };
+    w.addEventListener('input', keep); r.addEventListener('input', keep);
+    var step = function (input, by) {
+      return h('button', { 'aria-label': (by > 0 ? 'more' : 'less'), onclick: function () {
+        input.value = Math.max(0, (parseFloat(input.value) || 0) + by); keep();
+      } }, by > 0 ? '+' : '−');
+    };
+    var add = function () {
+      var wv = w.value === '' ? 0 : Number(w.value), rv = Number(r.value);
+      if (!Number.isFinite(wv) || wv < 0 || wv > 2000) { banner('Weight must be 0–2000 lb.'); return; }
+      if (!Number.isInteger(rv) || rv < 1 || rv > 500) { banner('Reps must be a whole number, 1 or more.'); return; }
+      banner('');
+      state.log.push({ t: Date.now(), d: ymd(new Date()), day: day, ex: name, w: wv, r: rv });
+      delete drafts[name];
+      if (!save()) return;
+      render();
+    };
+    return h('section', { class: 'card' + (cur.length >= x.sets ? ' done' : '') },
+      h('div', { class: 'top' },
+        h('button', { class: 'name', 'aria-label': name + (x.opts.length > 1 ? ', tap to swap exercise' : ''), onclick: function () {
+          if (x.opts.length < 2) return;
+          state.pick[slot] = ((state.pick[slot] || 0) + 1) % x.opts.length; save(); render();
+        } }, name, x.opts.length > 1 ? h('small', null, ' ⇄') : null),
+        h('span', { class: 'target' }, x.target)),
+      h('div', { class: 'last' },
+        last ? 'Last ' + nice(last.d) + ': ' + last.sets.map(fmtSet).join(' · ') : 'No earlier log',
+        shouldAddWeight(last, x) ? h('span', { class: 'up' }, '  ↑ add weight') : null),
+      cur.length ? h('div', { class: 'sets' }, cur.map(function (s) {
+        return h('button', { 'aria-label': 'delete set ' + fmtSet(s), onclick: function () {
+          if (!confirm('Delete ' + name + ' ' + fmtSet(s) + '?')) return;
+          state.log = state.log.filter(function (o) { return o !== s; }); save(); render();
+        } }, fmtSet(s));
+      })) : null,
+      h('div', { class: 'entry' }, step(w, -5), w, step(w, 5), h('span', null, '×'), step(r, -1), r, step(r, 1)),
+      h('button', { class: 'log', onclick: add }, 'Log set ' + (cur.length + 1)));
+  }));
+
+  var days = {};
+  state.log.forEach(function (s) { (days[s.d] = days[s.d] || []).push(s); });
+  $('hist').replaceChildren.apply($('hist'), Object.keys(days).sort().reverse().map(function (d) {
+    var by = {};
+    days[d].sort(function (a, b) { return a.t - b.t; }).forEach(function (s) { (by[s.ex] = by[s.ex] || []).push(fmtSet(s)); });
+    return h('div', { class: 'day' }, h('b', null, nice(d)),
+      Object.keys(by).map(function (n) { return h('div', null, n + ': ' + by[n].join(' · ')); }));
+  }));
+
+  $('note').textContent = state.log.length + ' sets stored on this phone only. ' +
+    (state.exported ? 'Last export ' + nice(state.exported) + '.' : 'Never exported.') +
+    ' Removing the home-screen icon deletes the log, so export first.';
+}
+
+$('export').onclick = async function () {
+  var name = 'gym-log-' + ymd(new Date()) + '.json';
+  var file = new File([JSON.stringify({ app: 'pocket.gym', v: 1, exported: new Date().toISOString(), log: state.log }, null, 1)], name, { type: 'application/json' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+    else h('a', { href: URL.createObjectURL(file), download: name }).click();
+    state.exported = ymd(new Date()); save(); render();
+  } catch (e) {
+    if (e.name !== 'AbortError') banner('Export failed: ' + e.message);
+  }
+};
+
+$('import').onclick = function () { $('file').click(); };
+$('file').onchange = async function () {
+  var f = this.files[0]; this.value = '';
+  if (!f) return;
+  try {
+    var incoming = cleanLog(JSON.parse(await f.text()).log);
+    var before = state.log.length;
+    var merged = mergeLogs(state.log, incoming);
+    var old = state.log;
+    state.log = merged;
+    if (!save()) { state.log = old; return; }
+    banner(''); render();
+    alert('Imported ' + (merged.length - before) + ' new sets (' + incoming.length + ' in file).');
+  } catch (e) {
+    banner('Import failed: ' + e.message + '. Nothing was changed.');
+  }
+};
+
+load();
+day = nextDay(state.log, ymd(new Date()));
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
+</script>
+</body>
+</html>

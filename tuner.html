@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tuner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tuner">
+<meta name="theme-color" content="#0e0f11">
+<link rel="apple-touch-icon" href="icons/tuner.png">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--acc:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:22px;background:var(--bg);color:var(--fg);
+  font:16px/1.35 -apple-system,system-ui,sans-serif;text-align:center;
+  padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:48px;padding:8px 12px;touch-action:manipulation}
+#note{font-size:120px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#note.ok{color:var(--acc)}
+#hint{font-size:22px;min-height:30px}
+#hz{color:var(--dim);font-variant-numeric:tabular-nums;min-height:22px}
+#meter{position:relative;height:56px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+#meter::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--dim)}
+#zone{position:absolute;left:45%;width:10%;top:0;bottom:0;background:#14351f}
+#needle{position:absolute;left:50%;top:6px;bottom:6px;width:6px;margin-left:-3px;border-radius:3px;background:var(--warn);
+  transition:transform .08s linear;visibility:hidden}
+#needle.ok{background:var(--acc)}
+#strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+#strings button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04130a;font-weight:600}
+#start{background:#14351f;border-color:#27603d;font-weight:600;font-size:18px;min-height:56px}
+#msg{color:var(--bad);min-height:22px}
+small{color:var(--dim)}
+</style>
+</head>
+<body>
+<div>
+  <div id="note" aria-live="off">–</div>
+  <div id="hint" role="status"></div>
+  <div id="hz"></div>
+</div>
+<div id="meter" aria-hidden="true"><div id="zone"></div><div id="needle"></div></div>
+<div>
+  <div id="strings"></div>
+  <small>Tap a string to lock onto it. Tap again for automatic.</small>
+</div>
+<button id="start">Start tuner</button>
+<div id="msg" role="alert"></div>
+
+<script id="logic">
+// Pure logic, no DOM, no audio. test.mjs runs this block under Node.
+var STRINGS = [['E2', 82.41], ['A2', 110.00], ['D3', 146.83], ['G3', 196.00], ['B3', 246.94], ['E4', 329.63]];
+var MIN_HZ = 60, MAX_HZ = 500;   // a slack low E is about 70 Hz, a sharp high E about 370
+// Calibration: raise if the needle moves in a quiet room, lower if a softly
+// plucked string is ignored. Phone mics differ.
+var MIN_RMS = 0.008;
+var YIN_THRESHOLD = 0.15;
+var IN_TUNE_CENTS = 5;
+
+// Fundamental of `buf` (Float32Array, mono) in Hz, or 0 when there is no clear pitch.
+// YIN: a guitar string's second harmonic is often louder than its fundamental,
+// which fools a plain FFT peak or plain autocorrelation into reading an octave high.
+function detectPitch(buf, sampleRate) {
+  var n = buf.length, i, tau, rms = 0;
+  for (i = 0; i < n; i++) rms += buf[i] * buf[i];
+  if (Math.sqrt(rms / n) < MIN_RMS) return 0;
+
+  var tauMin = Math.floor(sampleRate / MAX_HZ);
+  var tauMax = Math.min(Math.ceil(sampleRate / MIN_HZ), n >> 1);
+  var w = n - tauMax;
+  var d = new Float32Array(tauMax + 2), sum = 0;
+  d[0] = 1;
+  for (tau = 1; tau <= tauMax + 1 && tau + w <= n; tau++) {
+    var s = 0;
+    for (i = 0; i < w; i++) { var x = buf[i] - buf[i + tau]; s += x * x; }
+    sum += s;
+    d[tau] = sum ? s * tau / sum : 1;   // cumulative-mean-normalised difference
+  }
+  for (tau = tauMin; tau < tauMax; tau++) {
+    if (d[tau] < YIN_THRESHOLD) {
+      while (tau + 1 < tauMax && d[tau + 1] < d[tau]) tau++;   // walk down to the bottom of the dip
+      var a = d[tau - 1], b = d[tau], c = d[tau + 1];
+      var bend = a - 2 * b + c;
+      return sampleRate / (tau + (bend ? (a - c) / (2 * bend) : 0));   // parabolic refinement
+    }
+  }
+  return 0;
+}
+
+function cents(hz, ref) { return 1200 * Math.log(hz / ref) / Math.LN2; }
+
+// Which string a pitch belongs to and how far off it is. `locked` is a string
+// index to measure against, or -1 to pick the closest.
+function reading(hz, locked) {
+  var best = -1, off = 0;
+  STRINGS.forEach(function (s, i) {
+    var c = cents(hz, s[1]);
+    if (locked === i || (locked < 0 && (best < 0 || Math.abs(c) < Math.abs(off)))) { best = i; off = c; }
+  });
+  return { string: best, name: STRINGS[best][0], cents: off, ok: Math.abs(off) <= IN_TUNE_CENTS };
+}
+
+function median(list) {
+  var s = list.slice().sort(function (a, b) { return a - b; });
+  return s.length ? s[s.length >> 1] : 0;
+}
+</script>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var ctx, stream, analyser, buf, raf, locked = -1, recent = [], quiet = 0;
+
+STRINGS.forEach(function (s, i) {
+  var b = document.createElement('button');
+  b.textContent = s[0];
+  b.setAttribute('aria-pressed', 'false');
+  b.onclick = function () {
+    locked = locked === i ? -1 : i;
+    [].forEach.call($('strings').children, function (el, j) { el.setAttribute('aria-pressed', String(j === locked)); });
+  };
+  $('strings').append(b);
+});
+
+function show(hz) {
+  if (!hz) {
+    $('needle').style.visibility = 'hidden';
+    $('hint').textContent = analyser ? 'Pluck a string' : '';
+    $('hz').textContent = '';
+    $('note').className = '';
+    if (!analyser) $('note').textContent = '–';
+    return;
+  }
+  var r = reading(hz, locked);
+  var c = Math.max(-50, Math.min(50, r.cents));
+  $('note').textContent = r.name;
+  $('note').className = r.ok ? 'ok' : '';
+  $('hint').textContent = r.ok ? 'In tune' : (r.cents < 0 ? 'Too low: tighten' : 'Too high: loosen');
+  $('hz').textContent = hz.toFixed(1) + ' Hz · ' + (r.cents > 0 ? '+' : '') + r.cents.toFixed(0) + ' cents';
+  $('needle').style.visibility = 'visible';
+  $('needle').className = r.ok ? 'ok' : '';
+  $('needle').style.transform = 'translateX(' + (c / 50 * $('meter').clientWidth / 2) + 'px)';
+}
+
+function loop() {
+  raf = requestAnimationFrame(loop);
+  analyser.getFloatTimeDomainData(buf);
+  var hz = detectPitch(buf, ctx.sampleRate);
+  if (hz) { recent.push(hz); if (recent.length > 5) recent.shift(); quiet = 0; }
+  else if (++quiet > 20) recent = [];           // about a third of a second of silence clears the reading
+  show(recent.length >= 3 ? median(recent) : 0);
+}
+
+function stop() {
+  cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  if (ctx) ctx.close().catch(function () {});
+  ctx = stream = analyser = null; recent = [];
+  $('start').textContent = 'Start tuner';
+  show(0);
+}
+
+async function start() {
+  $('msg').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('msg').textContent = 'No microphone access here. The page must be opened over https.';
+    return;
+  }
+  try {
+    // The phone's voice processing treats a sustained string as noise and fades it out.
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    await ctx.resume();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 4096;
+    buf = new Float32Array(analyser.fftSize);
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    $('start').textContent = 'Stop';
+    loop();
+  } catch (e) {
+    stop();
+    $('msg').textContent =
+      e.name === 'NotAllowedError' ? 'Microphone is blocked. Allow it in Settings → Apps → Safari → Microphone, then tap Start again.' :
+      e.name === 'NotFoundError' ? 'No microphone found.' :
+      'Could not start the microphone: ' + e.message;
+  }
+}
+
+$('start').onclick = function () { if (analyser) stop(); else start(); };
+// Let go of the microphone when the app goes to the background.
+document.addEventListener('visibilitychange', function () { if (document.visibilityState !== 'visible' && analyser) stop(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
+</script>
+</body>
+</html>

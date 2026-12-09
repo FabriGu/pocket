@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Subway</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Subway">
+<meta name="theme-color" content="#0e0f11">
+<link rel="apple-touch-icon" href="icons/subway.png">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 32px);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;touch-action:manipulation}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#status{color:var(--dim);font-size:14px}
+#status.bad{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.card h2{font-size:18px;margin:0 0 6px}
+.dir{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}
+.dir .to{flex:0 0 96px;color:var(--dim);font-size:14px}
+.dir .trains{display:flex;flex-wrap:wrap;gap:6px 12px}
+.train{white-space:nowrap;font-variant-numeric:tabular-nums}
+.train b{font-size:18px}
+.r{display:inline-block;min-width:22px;height:22px;line-height:22px;border-radius:11px;padding:0 5px;text-align:center;
+  font-size:13px;font-weight:700;color:#fff;margin-right:4px;vertical-align:1px}
+.warn{color:var(--warn);font-size:14px;margin-top:6px}
+.none{color:var(--dim)}
+details{margin-top:16px}
+summary{padding:10px 0;color:var(--dim)}
+#q{width:100%;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.row small{color:var(--dim);display:block}
+h3{font-size:14px;color:var(--dim);margin:14px 0 4px;font-weight:400}
+</style>
+</head>
+<body>
+<header>
+  <span id="status" role="status">Loading…</span>
+  <button id="refresh">Refresh</button>
+</header>
+<main id="main"></main>
+<details id="edit">
+  <summary>Stations</summary>
+  <h3>Pinned</h3>
+  <div id="pinned"></div>
+  <h3>Add a station</h3>
+  <input id="q" type="search" placeholder="Station name" autocomplete="off" aria-label="Search stations">
+  <div id="results"></div>
+</details>
+
+<!-- id|name|borough|daytime routes|feeds|northbound label|southbound label
+     From the MTA Subway Stations dataset (data.ny.gov 39hk-dx4f), fetched 2026-12-09. -->
+<script id="stations" type="text/plain">
+L06|1 Av|M|L|l|West Side|Brooklyn
+119|103 St|M|1||Uptown|Downtown
+624|103 St|M|6||The Bronx|Downtown
+A18|103 St|M|C B|ace,bdfm|Uptown|Downtown
+706|103 St-Corona Plaza|Q|7||Outbound|Manhattan
+A63|104 St|Q|A|ace|Manhattan|Ozone Park
+J14|104 St|Q|J Z|jz|Jamaica|Manhattan
+623|110 St|M|6||The Bronx|Downtown
+227|110 St-Malcolm X Plaza|M|2 3||Uptown|Downtown
+705|111 St|Q|7||Outbound|Manhattan
+A64|111 St|Q|A|ace|Manhattan|Ozone Park
+J13|111 St|Q|J|jz|Jamaica|Manhattan
+226|116 St|M|2 3||Uptown|Downtown
+622|116 St|M|6||The Bronx|Downtown
+A16|116 St|M|C B|ace,bdfm|Uptown|Downtown
+117|116 St-Columbia University|M|1||Uptown|Downtown
+J12|121 St|Q|J Z|jz|Jamaica|Manhattan
+116|125 St|M|1||Uptown|Downtown
+225|125 St|M|2 3||Uptown|Downtown
+621|125 St|M|4 5 6||The Bronx|Downtown
+A15|125 St|M|A C B D|ace,bdfm|Uptown|Downtown
+224|135 St|M|2 3||Uptown|Downtown
+A14|135 St|M|C B|ace,bdfm|Uptown|Downtown
+115|137 St-City College|M|1||Uptown|Downtown
+416|138 St-Grand Concourse|Bx|4 5||Northbound|Manhattan
+132|14 St|M|1 2 3||Uptown|Downtown
+A31|14 St|M|A C E|ace|Uptown|Downtown
+D19|14 St|M|F M|bdfm|Uptown|Downtown
+635|14 St-Union Sq|M|4 5 6||Uptown|Downtown
+L03|14 St-Union Sq|M|L|l|West Side|Brooklyn
+R20|14 St-Union Sq|M|N Q R W|nqrw|Uptown|Downtown
+114|145 St|M|1||Uptown|Downtown
+302|145 St|M|3||Harlem|Downtown
+A12|145 St|M|A C|ace|Uptown|Downtown
+D13|145 St|M|B D|bdfm|Uptown|Downtown
+222|149 St-Hostos|Bx|2 5||Northbound|Manhattan
+415|149 St-Hostos|Bx|4||Northbound|Manhattan
+F25|15 St-Prospect Park|Bk|F G|bdfm,g|Northbound|Southbound
+A11|155 St|M|C|ace|Uptown|Downtown
+D12|155 St|M|B D|bdfm|The Bronx|Downtown
+113|157 St|M|1||Uptown|Downtown
+414|161 St-Yankee Stadium|Bx|4||Northbound|Manhattan
+D11|161 St-Yankee Stadium|Bx|B D|bdfm|Northbound|Manhattan
+A10|163 St-Amsterdam Av|M|C|ace|Uptown|Downtown
+413|167 St|Bx|4||Northbound|Manhattan
+D10|167 St|Bx|B D|bdfm|Northbound|Manhattan
+A09|168 St|M|A C|ace|Uptown|Downtown
+112|168 St-Washington Hts|M|1||Uptown|Downtown
+F02|169 St|Q|F|bdfm|Jamaica|Manhattan
+412|170 St|Bx|4||Northbound|Manhattan
+D09|170 St|Bx|B D|bdfm|Northbound|Manhattan
+215|174 St|Bx|2 5||Northbound|Manhattan
+D08|174-175 Sts|Bx|B D|bdfm|Northbound|Manhattan
+A07|175 St|M|A|ace|Uptown|Downtown
+410|176 St|Bx|4||Northbound|Manhattan
+B19|18 Av|Bk|D|bdfm|Manhattan|Southbound
+F30|18 Av|Bk|F|bdfm|Manhattan|Southbound
+N05|18 Av|Bk|N|nqrw|Manhattan|Coney Island
+131|18 St|M|1||Uptown|Downtown
+111|181 St|M|1||The Bronx|Downtown
+A06|181 St|M|A|ace|Uptown|Downtown
+D06|182-183 Sts|Bx|B D|bdfm|Northbound|Manhattan
+408|183 St|Bx|4||Northbound|Manhattan
+A05|190 St|M|A|ace|Uptown|Downtown
+110|191 St|M|1||The Bronx|Downtown
+F14|2 Av|M|F|bdfm|Uptown|Downtown
+B20|20 Av|Bk|D|bdfm|Manhattan|Southbound
+N06|20 Av|Bk|N|nqrw|Manhattan|Coney Island
+108|207 St|M|1||The Bronx|Downtown
+G24|21 St|Q|G|g|Court Square|Brooklyn
+B04|21 St-Queensbridge|Q|M|bdfm|Outbound|Manhattan
+107|215 St|M|1||The Bronx|Downtown
+207|219 St|Bx|2 5||Northbound|Manhattan
+206|225 St|Bx|2 5||Northbound|Manhattan
+130|23 St|M|1||Uptown|Downtown
+A30|23 St|M|C E|ace|Uptown|Downtown
+D18|23 St|M|F M|bdfm|Uptown|Downtown
+R19|23 St|M|R W|nqrw|Uptown|Downtown
+634|23 St-Baruch College|M|6||Uptown|Downtown
+104|231 St|Bx|1||Van Cortlandt|Manhattan
+205|233 St|Bx|2 5||Northbound|Manhattan
+103|238 St|Bx|1||Van Cortlandt|Manhattan
+B22|25 Av|Bk|D|bdfm|Manhattan|Coney Island
+R35|25 St|Bk|R|nqrw|Manhattan|Southbound
+129|28 St|M|1||Uptown|Downtown
+633|28 St|M|6||Uptown|Downtown
+R18|28 St|M|R W|nqrw|Uptown|Downtown
+L05|3 Av|M|L|l|West Side|Brooklyn
+619|3 Av-138 St|Bx|6||Northbound|Manhattan
+221|3 Av-149 St|Bx|2 5||Northbound|Manhattan
+R04|30 Av|Q|N W|nqrw|Astoria|Manhattan
+632|33 St|M|6||Uptown|Downtown
+716|33 St-Rawson St|Q|7||Outbound|Manhattan
+D17|34 St-Herald Sq|M|B D F M|bdfm|Uptown|Downtown
+R17|34 St-Herald Sq|M|N Q R W|nqrw|Uptown|Downtown
+726|34 St-Hudson Yards|M|7||Last Stop|Queens
+128|34 St-Penn Station|M|1 2 3||Uptown|Downtown
+A28|34 St-Penn Station|M|A C E|ace|Uptown|Downtown
+R06|36 Av|Q|N W|nqrw|Astoria|Manhattan
+G20|36 St|Q|M R|bdfm,nqrw|Outbound|Manhattan
+R36|36 St|Bk|D N R|bdfm,nqrw|Manhattan|Southbound
+R08|39 Av-Dutch Kills|Q|N W|nqrw|Astoria|Manhattan
+F23|4 Av-9 St|Bk|F G|bdfm,g|Northbound|Southbound
+R33|4 Av-9 St|Bk|R|nqrw|Manhattan|Southbound
+715|40 St-Lowery St|Q|7||Outbound|Manhattan
+D16|42 St-Bryant Pk|M|B D F M|bdfm|Uptown|Downtown
+A27|42 St-Port Authority Bus Terminal|M|A C E|ace|Uptown|Downtown
+R39|45 St|Bk|R|nqrw|Manhattan|Southbound
+G18|46 St|Q|M R|bdfm,nqrw|Outbound|Manhattan
+714|46 St-Bliss St|Q|7||Outbound|Manhattan
+D15|47-50 Sts-Rockefeller Ctr|M|B D F M|bdfm|Uptown|Downtown
+R15|49 St|M|N R W|nqrw|Uptown|Downtown
+724|5 Av|M|7||Queens|Hudson Yards
+F12|5 Av/53 St|M|E F|ace,bdfm|Queens|Downtown
+R13|5 Av/59 St|M|N R W|nqrw|Queens|Downtown
+126|50 St|M|1||Uptown|Downtown
+A25|50 St|M|C E|ace|Uptown|Downtown
+B14|50 St|Bk|D|bdfm|Manhattan|Southbound
+630|51 St|M|6||Uptown|Downtown
+713|52 St|Q|7||Outbound|Manhattan
+R40|53 St|Bk|R|nqrw|Manhattan|Southbound
+B15|55 St|Bk|D|bdfm|Manhattan|Southbound
+B10|57 St|M|M|bdfm|Uptown|Downtown
+R14|57 St-7 Av|M|N Q R W|nqrw|Uptown|Downtown
+629|59 St|M|4 5 6||Uptown|Downtown
+R41|59 St|Bk|N R|nqrw|Manhattan|Southbound
+125|59 St-Columbus Circle|M|1||Uptown|Downtown
+A24|59 St-Columbus Circle|M|A C B D|ace,bdfm|Uptown|Downtown
+L02|6 Av|M|L|l|West Side|Brooklyn
+712|61 St-Woodside|Q|7||Outbound|Manhattan
+B16|62 St|Bk|D|bdfm|Manhattan|Southbound
+G10|63 Dr-Rego Park|Q|M R|bdfm,nqrw|Outbound|Manhattan
+G15|65 St|Q|M R|bdfm,nqrw|Outbound|Manhattan
+124|66 St-Lincoln Center|M|1||Uptown|Downtown
+G09|67 Av|Q|M R|bdfm,nqrw|Outbound|Manhattan
+628|68 St-Hunter College|M|6||Uptown|Downtown
+711|69 St|Q|7||Outbound|Manhattan
+D14|7 Av|M|E B D|ace,bdfm|Outbound|Downtown
+D25|7 Av|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+F24|7 Av|Bk|F G|bdfm,g|Northbound|Southbound
+B17|71 St|Bk|D|bdfm|Manhattan|Southbound
+123|72 St|M|1 2 3||Uptown|Downtown
+A22|72 St|M|C B|ace,bdfm|Uptown|Downtown
+Q03|72 St|M|Q|nqrw|Uptown|Downtown
+710|74 St-Broadway|Q|7||Outbound|Manhattan
+F07|75 Av|Q|E F|ace,bdfm|Jamaica|Manhattan
+J17|75 St-Elderts Ln|Q|J Z|jz|Jamaica|Manhattan
+627|77 St|M|6||Uptown|Downtown
+R43|77 St|Bk|R|nqrw|Manhattan|Bay Ridge
+122|79 St|M|1||Uptown|Downtown
+B18|79 St|Bk|D|bdfm|Manhattan|Southbound
+L01|8 Av|M|L|l|Last Stop|Brooklyn
+N02|8 Av|Bk|N|nqrw|Manhattan|Coney Island
+R21|8 St-NYU|M|R W|nqrw|Uptown|Downtown
+A59|80 St|Q|A|ace|Manhattan|Outbound
+A21|81 St-Museum of Natural History|M|C B|ace,bdfm|Uptown|Downtown
+709|82 St-Jackson Hts|Q|7||Outbound|Manhattan
+J16|85 St-Forest Pkwy|Q|J|jz|Jamaica|Manhattan
+121|86 St|M|1||Uptown|Downtown
+626|86 St|M|4 5 6||Uptown|Downtown
+A20|86 St|M|C B|ace,bdfm|Uptown|Downtown
+N10|86 St|Bk|N|nqrw|Manhattan|Coney Island
+Q04|86 St|M|Q|nqrw|Uptown|Downtown
+R44|86 St|Bk|R|nqrw|Manhattan|Bay Ridge
+A60|88 St|Q|A|ace|Manhattan|Outbound
+B12|9 Av|Bk|D|bdfm|Manhattan|Southbound
+708|90 St-Elmhurst Av|Q|7||Outbound|Manhattan
+120|96 St|M|1 2 3||Uptown|Downtown
+625|96 St|M|6||The Bronx|Downtown
+A19|96 St|M|C B|ace,bdfm|Uptown|Downtown
+Q05|96 St|M|Q|nqrw|Last Stop|Downtown
+J24|Alabama Av|Bk|J Z|jz|Outbound|Manhattan
+210|Allerton Av|Bx|2 5||Northbound|Manhattan
+S17|Annadale|SI|SIR|si|Ferry|South Shore
+H01|Aqueduct Racetrack|Q|A|ace|Manhattan|Rockaways
+H02|Aqueduct-N Conduit Av|Q|A|ace|Manhattan|Rockaways
+S11|Arthur Kill|SI|SIR|si|Ferry|Tottenville
+636|Astor Pl|M|6||Uptown|Downtown
+R03|Astoria Blvd|Q|N W|nqrw|Astoria|Manhattan
+R01|Astoria-Ditmars Blvd|Q|N W|nqrw|Last Stop|Manhattan
+L24|Atlantic Av|Bk|L|l|Manhattan|Canarsie
+235|Atlantic Av-Barclays Ctr|Bk|2 3 4 5||Manhattan|Outbound
+D24|Atlantic Av-Barclays Ctr|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+R31|Atlantic Av-Barclays Ctr|Bk|D N R|bdfm,nqrw|Manhattan|Southbound
+D32|Avenue H|Bk|Q|nqrw|Manhattan|Southbound
+F31|Avenue I|Bk|F|bdfm|Manhattan|Southbound
+D33|Avenue J|Bk|Q|nqrw|Manhattan|Southbound
+D34|Avenue M|Bk|Q|nqrw|Manhattan|Southbound
+F33|Avenue N|Bk|F|bdfm|Manhattan|Southbound
+F34|Avenue P|Bk|F|bdfm|Manhattan|Southbound
+D37|Avenue U|Bk|Q|nqrw|Manhattan|Southbound
+F36|Avenue U|Bk|F|bdfm|Manhattan|Coney Island
+N09|Avenue U|Bk|N|nqrw|Manhattan|Coney Island
+F38|Avenue X|Bk|F|bdfm|Manhattan|Coney Island
+B23|Bay 50 St|Bk|D|bdfm|Manhattan|Coney Island
+B21|Bay Pkwy|Bk|D|bdfm|Manhattan|Southbound
+F32|Bay Pkwy|Bk|F|bdfm|Manhattan|Southbound
+N07|Bay Pkwy|Bk|N|nqrw|Manhattan|Coney Island
+R42|Bay Ridge Av|Bk|R|nqrw|Manhattan|Bay Ridge
+R45|Bay Ridge-95 St|Bk|R|nqrw|Manhattan|Last Stop
+S20|Bay Terrace|SI|SIR|si|Ferry|South Shore
+502|Baychester Av|Bx|5||Eastchester|Manhattan
+H14|Beach 105 St|Q|A S|ace|Inbound|Rockaway Park
+H10|Beach 25 St|Q|A|ace|Manhattan|Far Rockaway
+H09|Beach 36 St|Q|A|ace|Manhattan|Far Rockaway
+H08|Beach 44 St|Q|A|ace|Manhattan|Far Rockaway
+H07|Beach 60 St|Q|A|ace|Manhattan|Far Rockaway
+H06|Beach 67 St|Q|A|ace|Manhattan|Far Rockaway
+H12|Beach 90 St|Q|A S|ace|Inbound|Rockaway Park
+H13|Beach 98 St|Q|A S|ace|Inbound|Rockaway Park
+L08|Bedford Av|Bk|L|l|Manhattan|Outbound
+D03|Bedford Park Blvd|Bx|B D|bdfm|Northbound|Manhattan
+405|Bedford Park Blvd-Lehman College|Bx|4||Northbound|Manhattan
+G33|Bedford-Nostrand Avs|Bk|G|g|Queens|Southbound
+236|Bergen St|Bk|2 3||Manhattan|Outbound
+F20|Bergen St|Bk|F G|bdfm,g|Northbound|Southbound
+D29|Beverley Rd|Bk|Q|nqrw|Manhattan|Southbound
+245|Beverly Rd|Bk|2 5||Manhattan|Flatbush
+637|Bleecker St|M|6||Uptown|Downtown
+232|Borough Hall|Bk|2 3||Manhattan|Outbound
+423|Borough Hall|Bk|4 5||Manhattan|Outbound
+S04|Botanic Garden|Bk|S|ace|Franklin Av|Prospect Park
+M19|Bowery|M|J Z|jz|Brooklyn|Downtown
+420|Bowling Green|M|4 5||Uptown|Downtown
+F05|Briarwood|Q|E F|ace,bdfm|Jamaica|Manhattan
+D40|Brighton Beach|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+H04|Broad Channel|Q|A S|ace|Inbound|Rockaways
+M23|Broad St|M|J Z|jz|Brooklyn|Last Stop
+G30|Broadway|Bk|G|g|Queens|Southbound
+R05|Broadway|Q|N W|nqrw|Astoria|Manhattan
+A51|Broadway Junction|Bk|A C|ace|Manhattan|Outbound
+J27|Broadway Junction|Bk|J Z|jz|Outbound|Manhattan
+L22|Broadway Junction|Bk|L|l|Manhattan|Outbound
+D21|Broadway-Lafayette St|M|B D F M|bdfm|Uptown|Downtown
+212|Bronx Park East|Bx|2 5||Northbound|Manhattan
+618|Brook Av|Bx|6||Northbound|Manhattan
+640|Brooklyn Bridge-City Hall|M|4 5 6||Uptown|Downtown
+602|Buhre Av|Bx|6||Pelham Bay|Manhattan
+209|Burke Av|Bx|2 5||Northbound|Manhattan
+409|Burnside Av|Bx|4||Northbound|Manhattan
+L21|Bushwick Av-Aberdeen St|Bk|L|l|Manhattan|Outbound
+135|Canal St|M|1||Uptown|Downtown
+639|Canal St|M|6||Uptown|Downtown
+A34|Canal St|M|A C E|ace|Uptown|Downtown
+M20|Canal St|M|J Z|jz|Brooklyn|Downtown
+Q01|Canal St|M|N Q|nqrw|Uptown|Downtown
+R23|Canal St|M|R W|nqrw|Uptown|Downtown
+L29|Canarsie-Rockaway Pkwy|Bk|L|l|Manhattan|Last Stop
+F21|Carroll St|Bk|F G|bdfm,g|Northbound|Southbound
+607|Castle Hill Av|Bx|6||Pelham Bay|Manhattan
+118|Cathedral Pkwy (110 St)|M|1||Uptown|Downtown
+A17|Cathedral Pkwy (110 St)|M|C B|ace,bdfm|Uptown|Downtown
+M10|Central Av|Bk|M|bdfm|Inbound|Middle Village
+137|Chambers St|M|1 2 3||Uptown|Downtown
+A36|Chambers St|M|A C|ace|Uptown|Brooklyn
+M21|Chambers St|M|J Z|jz|Brooklyn|Downtown
+J28|Chauncey St|Bk|J Z|jz|Outbound|Manhattan
+133|Christopher St-Stonewall|M|1||Uptown|Downtown
+244|Church Av|Bk|2 5||Manhattan|Flatbush
+D28|Church Av|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+F27|Church Av|Bk|F G|bdfm,g|Northbound|Southbound
+R24|City Hall|M|R W|nqrw|Uptown|Downtown
+231|Clark St|Bk|2 3||Manhattan|Outbound
+G34|Classon Av|Bk|G|g|Queens|Southbound
+J22|Cleveland St|Bk|J|jz|Outbound|Manhattan
+S28|Clifton|SI|SIR|si|Ferry|South Shore
+A44|Clinton-Washington Avs|Bk|C|ace|Manhattan|Outbound
+G35|Clinton-Washington Avs|Bk|G|g|Queens|Southbound
+D43|Coney Island-Stillwell Av|Bk|D F N Q|bdfm,nqrw|Manhattan|Last Stop
+D30|Cortelyou Rd|Bk|Q|nqrw|Manhattan|Southbound
+R25|Cortlandt St|M|R W|nqrw|Uptown|Downtown
+719|Court Sq|Q|7||Outbound|Manhattan
+G22|Court Sq|Q|G|g|Last Stop|Brooklyn
+F09|Court Sq-23 St|Q|E F|ace,bdfm|Outbound|Manhattan
+R28|Court St|Bk|R|nqrw|Manhattan|Southbound
+J20|Crescent St|Bk|J Z|jz|Outbound|Manhattan
+250|Crown Hts-Utica Av|Bk|3 4||Manhattan|Outbound
+617|Cypress Av|Bx|6||Northbound|Manhattan
+J19|Cypress Hills|Bk|J|jz|Queens|Manhattan
+L16|DeKalb Av|Bk|L|l|Manhattan|Outbound
+R30|DeKalb Av|Bk|B Q R|bdfm,nqrw|Manhattan|Southbound
+F15|Delancey St-Essex St|M|F|bdfm|Uptown|Brooklyn
+M18|Delancey St-Essex St|M|M J Z|bdfm,jz|Brooklyn|Inbound
+F29|Ditmas Av|Bk|F|bdfm|Manhattan|Southbound
+S25|Dongan Hills|SI|SIR|si|Ferry|South Shore
+109|Dyckman St|M|1||The Bronx|Downtown
+A03|Dyckman St|M|A|ace|Uptown|Downtown
+616|E 143 St-St Mary's St|Bx|6||Northbound|Manhattan
+615|E 149 St|Bx|6||Northbound|Manhattan
+213|E 180 St|Bx|2 5||Northbound|Manhattan
+L28|East 105 St|Bk|L|l|Manhattan|Canarsie
+F16|East Broadway|M|F|bdfm|Uptown|Brooklyn
+501|Eastchester-Dyre Av|Bx|5||Last Stop|Manhattan
+238|Eastern Pkwy-Brooklyn Museum|Bk|2 3||Manhattan|Outbound
+611|Elder Av|Bx|6||Northbound|Manhattan
+G13|Elmhurst Av|Q|M R|bdfm,nqrw|Outbound|Manhattan
+S18|Eltingville|SI|SIR|si|Ferry|South Shore
+A55|Euclid Av|Bk|A C|ace|Manhattan|Queens
+H11|Far Rockaway-Mott Av|Q|A|ace|Manhattan|Last Stop
+247|Flatbush Av-Brooklyn College|Bk|2 5||Manhattan|Last Stop
+G31|Flushing Av|Bk|G|g|Queens|Southbound
+M12|Flushing Av|Bk|M J|bdfm,jz|Outbound|Manhattan
+701|Flushing-Main St|Q|7||Last Stop|Manhattan
+407|Fordham Rd|Bx|4||Northbound|Manhattan
+D05|Fordham Rd|Bx|B D|bdfm|Northbound|Manhattan
+M05|Forest Av|Q|M|bdfm|Inbound|Middle Village
+G08|Forest Hills-71 Av|Q|E F M R|ace,bdfm,nqrw|Outbound|Manhattan
+B13|Fort Hamilton Pkwy|Bk|D|bdfm|Manhattan|Southbound
+F26|Fort Hamilton Pkwy|Bk|F G|bdfm,g|Northbound|Southbound
+N03|Fort Hamilton Pkwy|Bk|N|nqrw|Manhattan|Coney Island
+A45|Franklin Av|Bk|C|ace|Manhattan|Outbound
+S01|Franklin Av|Bk|S|ace|Last Stop|Prospect Park
+239|Franklin Av-Medgar Evers College|Bk|2 3 4 5||Manhattan|Outbound
+136|Franklin St|M|1||Uptown|Downtown
+216|Freeman St|Bx|2 5||Northbound|Manhattan
+M04|Fresh Pond Rd|Q|M|bdfm|Inbound|Middle Village
+229|Fulton St|M|2 3||Uptown|Brooklyn
+418|Fulton St|M|4 5||Uptown|Downtown
+A38|Fulton St|M|A C|ace|Uptown|Brooklyn
+G36|Fulton St|Bk|G|g|Queens|Southbound
+M22|Fulton St|M|J Z|jz|Brooklyn|Downtown
+J30|Gates Av|Bk|J Z|jz|Outbound|Manhattan
+L11|Graham Av|Bk|L|l|Manhattan|Outbound
+237|Grand Army Plaza|Bk|2 3||Manhattan|Outbound
+G12|Grand Av-Newtown|Q|M R|bdfm,nqrw|Outbound|Manhattan
+631|Grand Central-42 St|M|4 5 6||Uptown|Downtown
+723|Grand Central-42 St|M|7||Queens|Hudson Yards
+901|Grand Central-42 St|M|S||Times Square|Last Stop
+D22|Grand St|M|B D|bdfm|Uptown|Brooklyn
+L12|Grand St|Bk|L|l|Manhattan|Outbound
+A57|Grant Av|Bk|A|ace|Manhattan|Queens
+S23|Grant City|SI|SIR|si|Ferry|South Shore
+S27|Grasmere|SI|SIR|si|Ferry|South Shore
+S19|Great Kills|SI|SIR|si|Ferry|South Shore
+G26|Greenpoint Av|Bk|G|g|Queens|Southbound
+208|Gun Hill Rd|Bx|2 5||Northbound|Manhattan
+503|Gun Hill Rd|Bx|5||Eastchester|Manhattan
+J29|Halsey St|Bk|J|jz|Outbound|Manhattan
+L19|Halsey St|Q|L|l|Manhattan|Outbound
+301|Harlem-148 St|M|3||Last Stop|Downtown
+M14|Hewes St|Bk|M J|bdfm,jz|Outbound|Manhattan
+A40|High St|Bk|A C|ace|Manhattan|Outbound
+134|Houston St|M|1||Uptown|Downtown
+H03|Howard Beach-JFK Airport|Q|A|ace|Manhattan|Rockaways
+233|Hoyt St|Bk|2 3||Manhattan|Outbound
+A42|Hoyt-Schermerhorn Sts|Bk|A C G|ace,g|Westbound|Queens
+S16|Huguenot|SI|SIR|si|Ferry|South Shore
+720|Hunters Point Av|Q|7||Outbound|Manhattan
+613|Hunts Point Av|Bx|6||Northbound|Manhattan
+218|Intervale Av|Bx|2 5||Northbound|Manhattan
+A02|Inwood-207 St|M|A|ace|Last Stop|Downtown
+220|Jackson Av|Bx|2 5||Northbound|Manhattan
+G14|Jackson Hts-Roosevelt Av|Q|E F M R|ace,bdfm,nqrw|Outbound|Manhattan
+G05|Jamaica Center-Parsons/Archer|Q|E J Z|ace,jz|Last Stop|Manhattan
+F01|Jamaica-179 St|Q|F|bdfm|Last Stop|Manhattan
+G07|Jamaica-Van Wyck|Q|E|ace|Jamaica|Manhattan
+A41|Jay St-MetroTech|Bk|A C F|ace,bdfm|Manhattan|Outbound
+R29|Jay St-MetroTech|Bk|R|nqrw|Manhattan|Southbound
+S24|Jefferson Av|SI|SIR|si|Ferry|South Shore
+L15|Jefferson St|Bk|L|l|Manhattan|Outbound
+707|Junction Blvd|Q|7||Outbound|Manhattan
+254|Junius St|Bk|3||Manhattan|New Lots
+F06|Kew Gardens-Union Tpke|Q|E F|ace,bdfm|Jamaica|Manhattan
+D35|Kings Hwy|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+F35|Kings Hwy|Bk|F|bdfm|Manhattan|Southbound
+N08|Kings Hwy|Bk|N|nqrw|Manhattan|Coney Island
+406|Kingsbridge Rd|Bx|4||Northbound|Manhattan
+D04|Kingsbridge Rd|Bx|B D|bdfm|Northbound|Manhattan
+249|Kingston Av|Bk|3||Manhattan|Outbound
+A47|Kingston-Throop Avs|Bk|C|ace|Manhattan|Outbound
+M09|Knickerbocker Av|Bk|M|bdfm|Inbound|Middle Village
+J31|Kosciuszko St|Bk|J|jz|Outbound|Manhattan
+A43|Lafayette Av|Bk|C|ace|Manhattan|Outbound
+F11|Lexington Av/53 St|M|E F|ace,bdfm|Queens|Downtown
+R11|Lexington Av/59 St|M|N R W|nqrw|Queens|Downtown
+B08|Lexington Av/63 St|M|M Q|bdfm,nqrw|Uptown & Queens|Downtown
+A52|Liberty Av|Bk|C|ace|Manhattan|Outbound
+L26|Livonia Av|Bk|L|l|Manhattan|Canarsie
+614|Longwood Av|Bx|6||Northbound|Manhattan
+L10|Lorimer St|Bk|L|l|Manhattan|Outbound
+M13|Lorimer St|Bk|M J|bdfm,jz|Outbound|Manhattan
+106|Marble Hill-225 St|M|1||The Bronx|Downtown
+M16|Marcy Av|Bk|M J Z|bdfm,jz|Outbound|Manhattan
+G29|Metropolitan Av|Bk|G|g|Queens|Southbound
+702|Mets-Willets Point|Q|7||Outbound|Manhattan
+M01|Middle Village-Metropolitan Av|Q|M|bdfm|Inbound|Last Stop
+603|Middletown Rd|Bx|6||Pelham Bay|Manhattan
+L13|Montrose Av|Bk|L|l|Manhattan|Outbound
+L14|Morgan Av|Bk|L|l|Manhattan|Outbound
+505|Morris Park|Bx|5||Eastchester|Manhattan
+610|Morrison Av-Soundview|Bx|6||Northbound|Manhattan
+402|Mosholu Pkwy|Bx|4||Woodlawn|Manhattan
+411|Mt Eden Av|Bx|4||Northbound|Manhattan
+M11|Myrtle Av|Bk|M J Z|bdfm,jz|Outbound|Manhattan
+G32|Myrtle-Willoughby Avs|Bk|G|g|Queens|Southbound
+L17|Myrtle-Wyckoff Avs|Bk|L|l|Manhattan|Outbound
+M08|Myrtle-Wyckoff Avs|Bk|M|bdfm|Inbound|Middle Village
+G28|Nassau Av|Bk|G|g|Queens|Southbound
+D38|Neck Rd|Bk|Q|nqrw|Manhattan|Southbound
+F39|Neptune Av|Bk|F|bdfm|Manhattan|Coney Island
+204|Nereid Av|Bx|2 5||Northbound|Manhattan
+234|Nevins St|Bk|2 3 4 5||Manhattan|Outbound
+S22|New Dorp|SI|SIR|si|Ferry|South Shore
+257|New Lots Av|Bk|3||Manhattan|Last Stop
+L27|New Lots Av|Bk|L|l|Manhattan|Canarsie
+N04|New Utrecht Av|Bk|N|nqrw|Manhattan|Coney Island
+246|Newkirk Av-Little Haiti|Bk|2 5||Manhattan|Flatbush
+D31|Newkirk Plaza|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+G16|Northern Blvd|Q|M R|bdfm,nqrw|Outbound|Manhattan
+J21|Norwood Av|Bk|J Z|jz|Outbound|Manhattan
+D01|Norwood-205 St|Bx|D|bdfm|Last Stop|Manhattan
+248|Nostrand Av|Bk|3||Manhattan|Outbound
+A46|Nostrand Av|Bk|A C|ace|Manhattan|Outbound
+S21|Oakwood Heights|SI|SIR|si|Ferry|South Shore
+D41|Ocean Pkwy|Bk|Q|nqrw|Manhattan|Coney Island
+S26|Old Town|SI|SIR|si|Ferry|South Shore
+A65|Ozone Park-Lefferts Blvd|Q|A|ace|Manhattan|Last Stop
+S03|Park Pl|Bk|S|ace|Franklin Av|Prospect Park
+228|Park Place|M|2 3||Uptown|Brooklyn
+608|Parkchester|Bx|6||Northbound|Manhattan
+D27|Parkside Av|Bk|Q|nqrw|Manhattan|Southbound
+F03|Parsons Blvd|Q|F|bdfm|Jamaica|Manhattan
+601|Pelham Bay Park|Bx|6||Last Stop|Manhattan
+211|Pelham Pkwy|Bx|2 5||Northbound|Manhattan
+504|Pelham Pkwy|Bx|5||Eastchester|Manhattan
+255|Pennsylvania Av|Bk|3||Manhattan|New Lots
+S14|Pleasant Plains|SI|SIR|si|Ferry|South Shore
+241|President St-Medgar Evers College|Bk|2 5||Manhattan|Flatbush
+R22|Prince St|M|R W|nqrw|Uptown|Downtown
+S15|Prince's Bay|SI|SIR|si|Ferry|South Shore
+219|Prospect Av|Bx|2 5||Northbound|Manhattan
+R34|Prospect Av|Bk|R|nqrw|Manhattan|Southbound
+D26|Prospect Park|Bk|B Q S|bdfm,nqrw,ace|Northbound|Southbound
+G21|Queens Plaza|Q|E F R|ace,bdfm,nqrw|Outbound|Manhattan
+718|Queensboro Plaza|Q|7||Outbound|Manhattan
+R09|Queensboro Plaza|Q|N W|nqrw|Astoria|Manhattan
+A49|Ralph Av|Bk|C|ace|Manhattan|Outbound
+139|Rector St|M|1||Uptown|Downtown
+R26|Rector St|M|R W|nqrw|Uptown|Downtown
+S13|Richmond Valley|SI|SIR|si|Ferry|Tottenville
+253|Rockaway Av|Bk|3||Manhattan|New Lots
+A50|Rockaway Av|Bk|C|ace|Manhattan|Outbound
+A61|Rockaway Blvd|Q|A|ace|Manhattan|Outbound
+H15|Rockaway Park-Beach 116 St|Q|A S|ace|Inbound|Last Stop
+B06|Roosevelt Island|M|M|bdfm|Queens|Downtown
+252|Saratoga Av|Bk|3||Manhattan|New Lots
+M06|Seneca Av|Q|M|bdfm|Inbound|Middle Village
+D39|Sheepshead Bay|Bk|B Q|bdfm,nqrw|Manhattan|Southbound
+A54|Shepherd Av|Bk|C|ace|Manhattan|Outbound
+217|Simpson St|Bx|2 5||Northbound|Manhattan
+F22|Smith-9 Sts|Bk|F G|bdfm,g|Northbound|Southbound
+142|South Ferry|M|1||Uptown|Last Stop
+638|Spring St|M|6||Uptown|Downtown
+A33|Spring St|M|C E|ace|Uptown|Downtown
+S31|St George|SI|SIR|si|Last Stop|South Shore
+609|St Lawrence Av|Bx|6||Northbound|Manhattan
+S29|Stapleton|SI|SIR|si|Ferry|South Shore
+G19|Steinway St|Q|M R|bdfm,nqrw|Outbound|Manhattan
+242|Sterling St|Bk|2 5||Manhattan|Flatbush
+F04|Sutphin Blvd|Q|F|bdfm|Jamaica|Manhattan
+G06|Sutphin Blvd-Archer Av-JFK Airport|Q|E J Z|ace,jz|Jamaica|Manhattan
+L25|Sutter Av|Bk|L|l|Manhattan|Canarsie
+251|Sutter Av-Rutland Rd|Bk|3||Manhattan|New Lots
+127|Times Sq-42 St|M|1 2 3||Uptown|Downtown
+725|Times Sq-42 St|M|7||Queens|Hudson Yards
+902|Times Sq-42 St|M|S||Last Stop|Grand Central
+R16|Times Sq-42 St|M|N Q R W|nqrw|Uptown|Downtown
+S30|Tompkinsville|SI|SIR|si|Ferry|South Shore
+S09|Tottenville|SI|SIR|si|Ferry|Last Stop
+D07|Tremont Av|Bx|B D|bdfm|Northbound|Manhattan
+R32|Union St|Bk|R|nqrw|Manhattan|Southbound
+A48|Utica Av|Bk|A C|ace|Manhattan|Outbound
+101|Van Cortlandt Park-242 St|Bx|1||Last Stop|Manhattan
+256|Van Siclen Av|Bk|3||Manhattan|New Lots
+A53|Van Siclen Av|Bk|C|ace|Manhattan|Outbound
+J23|Van Siclen Av|Bk|J Z|jz|Outbound|Manhattan
+721|Vernon Blvd-Jackson Av|Q|7||Outbound|Manhattan
+A32|W 4 St-Wash Sq|M|A C E|ace|Uptown|Downtown
+D20|W 4 St-Wash Sq|M|B D F M|bdfm|Uptown|Downtown
+D42|W 8 St-NY Aquarium|Bk|F Q|bdfm,nqrw|Manhattan|Coney Island
+138|WTC Cortlandt|M|1||Uptown|Downtown
+201|Wakefield-241 St|Bx|2||Last Stop|Manhattan
+230|Wall St|M|2 3||Uptown|Brooklyn
+419|Wall St|M|4 5||Uptown|Downtown
+214|West Farms Sq-E Tremont Av|Bx|2 5||Northbound|Manhattan
+604|Westchester Sq-E Tremont Av|Bx|6||Pelham Bay|Manhattan
+R27|Whitehall St-South Ferry|M|R W|nqrw|Uptown|Downtown
+612|Whitlock Av|Bx|6||Northbound|Manhattan
+L20|Wilson Av|Bk|L|l|Manhattan|Outbound
+243|Winthrop St|Bk|2 5||Manhattan|Flatbush
+G11|Woodhaven Blvd|Q|M R|bdfm,nqrw|Outbound|Manhattan
+J15|Woodhaven Blvd|Q|J Z|jz|Jamaica|Manhattan
+401|Woodlawn|Bx|4||Last Stop|Manhattan
+E01|World Trade Center|M|E|ace|Uptown|Last Stop
+F18|York St|Bk|F|bdfm|Manhattan|Southbound
+606|Zerega Av|Bx|6||Pelham Bay|Manhattan
+</script>
+
+<script id="logic">
+// Pure logic, no DOM, no network. test.mjs runs this block under Node.
+var KEY = 'pocket.subway.v1';
+// Free, keyless, CORS-open. One feed per line group; '' is the 1-7 + 42 St shuttle feed.
+var FEED_URL = 'https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs';
+function feedUrl(feed) { return FEED_URL + (feed ? '-' + feed : ''); }
+
+function parseStations(text) {
+  return text.trim().split('\n').map(function (line) {
+    var f = line.split('|');
+    // ponytail: feeds come from daytime routes only. A train rerouted onto this
+    // line from another feed (late-night F on the E line) will not show. Fetch
+    // all 8 feeds if that ever matters (about 350 KB per refresh).
+    return { id: f[0], name: f[1], boro: f[2], routes: f[3].split(' '), feeds: f[4].split(','), north: f[5], south: f[6] };
+  });
+}
+
+function searchStations(stations, q, max) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  var starts = [], has = [];
+  stations.forEach(function (s) {
+    var i = s.name.toLowerCase().indexOf(q);
+    if (i === 0) starts.push(s); else if (i > 0) has.push(s);
+  });
+  return starts.concat(has).slice(0, max);
+}
+
+// ---- protobuf: only what GTFS-realtime trip updates need --------------------
+// Calls fn(field, value) for varints and fn(field, start, end) for
+// length-delimited fields. Fixed-width fields are skipped.
+function pbVarint(buf, p, end) {
+  var val = 0, mul = 1, b;
+  do {
+    if (p.i >= end) throw new Error('feed data cut short');
+    b = buf[p.i++];
+    val += (b & 127) * mul;   // not bit shifts: timestamps pass 2^31 in 2038
+    mul *= 128;
+  } while (b & 128);
+  return val;
+}
+function pbEach(buf, start, end, fn) {
+  var p = { i: start };
+  while (p.i < end) {
+    var key = pbVarint(buf, p, end), field = Math.floor(key / 8), wire = key % 8;
+    if (wire === 0) fn(field, pbVarint(buf, p, end));
+    else if (wire === 2) {
+      var len = pbVarint(buf, p, end);
+      if (p.i + len > end) throw new Error('feed data cut short');
+      fn(field, p.i, p.i + len);
+      p.i += len;
+    }
+    else if (wire === 1) p.i += 8;
+    else if (wire === 5) p.i += 4;
+    else throw new Error('not a transit feed (wire type ' + wire + ')');
+  }
+  if (p.i !== end) throw new Error('feed data cut short');
+}
+function pbText(buf, a, b) { return new TextDecoder().decode(buf.subarray(a, b)); }
+
+// FeedMessage{1 header{3 timestamp}, 2 entity{3 trip_update{1 trip{5 route_id},
+//   2 stop_time_update{2 arrival{2 time}, 3 departure{2 time}, 4 stop_id}}}}
+function parseFeed(buf) {
+  var out = { timestamp: 0, arrivals: [] };
+  pbEach(buf, 0, buf.length, function (f, a, b) {
+    if (b === undefined) return;
+    if (f === 1) pbEach(buf, a, b, function (f2, v, e) { if (f2 === 3 && e === undefined) out.timestamp = v; });
+    if (f === 2) pbEach(buf, a, b, function (f2, a2, b2) {
+      if (f2 !== 3 || b2 === undefined) return;
+      var route = '', stops = [];
+      pbEach(buf, a2, b2, function (f3, a3, b3) {
+        if (b3 === undefined) return;
+        if (f3 === 1) pbEach(buf, a3, b3, function (f4, a4, b4) { if (f4 === 5 && b4 !== undefined) route = pbText(buf, a4, b4); });
+        if (f3 === 2) {
+          var stop = '', arr = 0, dep = 0;
+          pbEach(buf, a3, b3, function (f4, a4, b4) {
+            if (b4 === undefined) return;
+            if (f4 === 4) stop = pbText(buf, a4, b4);
+            if (f4 === 2 || f4 === 3) pbEach(buf, a4, b4, function (f5, v, e) {
+              if (f5 === 2 && e === undefined) { if (f4 === 2) arr = v; else dep = v; }
+            });
+          });
+          if (stop && (arr || dep)) stops.push({ stop: stop, time: arr || dep });
+        }
+      });
+      stops.forEach(function (s) { out.arrivals.push({ route: route, stop: s.stop, time: s.time }); });
+    });
+  });
+  if (!out.timestamp) throw new Error('not a transit feed (no timestamp)');
+  return out;
+}
+
+// Feed route ids for the three shuttles and Staten Island differ from the signs.
+function routeName(id) { return { GS: 'S', FS: 'S', H: 'S', SI: 'SIR' }[id] || id; }
+
+// Next trains at one station from several parsed feeds: {N: [{route, time}], S: [...]}.
+// Stop ids in the feed are the station id plus N or S.
+function arrivalsAt(feeds, stationId, now, max) {
+  var out = { N: [], S: [] };
+  feeds.forEach(function (feed) {
+    feed.arrivals.forEach(function (a) {
+      var dir = a.stop.slice(-1);
+      if (a.stop.slice(0, -1) !== stationId || !out[dir] || a.time < now - 30) return;
+      out[dir].push({ route: routeName(a.route), time: a.time });
+    });
+  });
+  ['N', 'S'].forEach(function (d) {
+    out[d] = out[d].sort(function (x, y) { return x.time - y.time; }).slice(0, max);
+  });
+  return out;
+}
+
+function minutes(time, now) { return Math.max(0, Math.floor((time - now) / 60)); }
+
+function cleanPins(pins, stations) {
+  if (!Array.isArray(pins)) return [];
+  var ok = {};
+  stations.forEach(function (s) { ok[s.id] = 1; });
+  return pins.filter(function (id, i) { return typeof id === 'string' && ok[id] && pins.indexOf(id) === i; });
+}
+</script>
+
+<script>
+var STATIONS = parseStations(document.getElementById('stations').textContent);
+var BY_ID = {};
+STATIONS.forEach(function (s) { BY_ID[s.id] = s; });
+var COLOR = { 1: '#EE352E', 2: '#EE352E', 3: '#EE352E', 4: '#00933C', 5: '#00933C', 6: '#00933C', 7: '#B933AD',
+  A: '#0039A6', C: '#0039A6', E: '#0039A6', B: '#FF6319', D: '#FF6319', F: '#FF6319', M: '#FF6319',
+  G: '#6CBE45', J: '#996633', Z: '#996633', L: '#808488', N: '#FCCC0A', Q: '#FCCC0A', R: '#FCCC0A', W: '#FCCC0A',
+  S: '#808183', SIR: '#0039A6' };
+var STALE_S = 300;     // older than this, a failed feed's last data is hidden rather than shown as live
+var pins = [];
+var feeds = {};        // feed key -> {data, at (ms), error}
+var $ = function (id) { return document.getElementById(id); };
+
+function h(tag, attrs) {
+  var e = document.createElement(tag);
+  for (var k in attrs || {}) {
+    if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'class') e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) {
+    if (c != null && c !== false) e.append(c);   // text nodes only: route ids come from the network
+  });
+  return e;
+}
+
+function bullet(route) {
+  var base = route.replace(/X$/, '');
+  var dark = '#FCCC0A' === COLOR[base];
+  return h('span', { class: 'r', style: 'background:' + (COLOR[base] || '#555') + (dark ? ';color:#000' : '') }, route);
+}
+
+function loadPins() {
+  try { pins = cleanPins(JSON.parse(localStorage.getItem(KEY) || '{}').pins, STATIONS); }
+  catch (e) { pins = []; console.warn('pins not readable:', e); }
+}
+function savePins() {
+  try { localStorage.setItem(KEY, JSON.stringify({ pins: pins })); }
+  catch (e) { setStatus('Pins not saved: ' + e.message, true); }
+}
+
+function setStatus(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
+
+function neededFeeds() {
+  var need = {};
+  pins.forEach(function (id) { BY_ID[id].feeds.forEach(function (f) { need[f] = 1; }); });
+  return Object.keys(need);
+}
+
+var loading = false, again = false;
+async function refresh() {
+  if (!pins.length) { render(); return; }
+  if (loading) { again = true; render(); return; }   // a station pinned mid-load needs its own feed after
+  loading = true;
+  await Promise.all(neededFeeds().map(async function (f) {
+    var slot = feeds[f] = feeds[f] || {};
+    try {
+      var res = await fetch(feedUrl(f), { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+      if (!res.ok) throw new Error('MTA answered ' + res.status);
+      slot.data = parseFeed(new Uint8Array(await res.arrayBuffer()));
+      slot.at = Date.now();
+      slot.error = '';
+    } catch (e) {
+      slot.error = navigator.onLine === false ? 'offline' : (e.name === 'TimeoutError' ? 'timed out' : e.message);
+    }
+  }));
+  loading = false;
+  render();
+  if (again) { again = false; refresh(); }
+}
+
+function render() {
+  var now = Date.now() / 1000;
+  var need = neededFeeds();
+  var errors = need.filter(function (f) { return feeds[f] && feeds[f].error; });
+  var ages = need.filter(function (f) { return feeds[f] && feeds[f].at; }).map(function (f) { return now - feeds[f].at / 1000; });
+
+  if (!pins.length) setStatus('No stations pinned yet.');
+  else if (errors.length && !ages.length) setStatus('No live data: ' + feeds[errors[0]].error + '.', true);
+  else if (!ages.length) setStatus('Loading…');
+  else {
+    var age = Math.round(Math.max.apply(null, ages));
+    setStatus('Updated ' + (age < 60 ? age + ' s' : Math.floor(age / 60) + ' min') + ' ago' +
+      (errors.length ? ' · last refresh failed (' + feeds[errors[0]].error + ')' : ''), errors.length > 0);
+  }
+
+  $('main').replaceChildren.apply($('main'), pins.map(function (id) {
+    var st = BY_ID[id];
+    var live = [], warn = [];
+    st.feeds.forEach(function (f) {
+      var slot = feeds[f];
+      if (!slot || !slot.data) { if (slot && slot.error) warn.push('No data: ' + slot.error + '.'); return; }
+      var age = now - slot.at / 1000;
+      if (age > STALE_S) { warn.push('Last data is ' + Math.floor(age / 60) + ' min old, hidden.'); return; }
+      var lag = slot.at / 1000 - slot.data.timestamp;
+      if (lag > 180) warn.push('MTA feed is running ' + Math.floor(lag / 60) + ' min behind.');
+      live.push(slot.data);
+    });
+    var arr = arrivalsAt(live, id, now, 4);
+    var dir = function (label, list) {
+      return h('div', { class: 'dir' }, h('span', { class: 'to' }, label),
+        h('span', { class: 'trains' }, list.length ? list.map(function (a) {
+          var m = minutes(a.time, now);
+          return h('span', { class: 'train' }, bullet(a.route), h('b', null, m === 0 ? 'now' : String(m)), m === 0 ? '' : ' min');
+        }) : h('span', { class: 'none' }, live.length ? 'No trains listed' : '—')));
+    };
+    return h('section', { class: 'card' },
+      h('h2', null, st.name + ' ', st.routes.map(bullet)),
+      dir(st.north, arr.N), dir(st.south, arr.S),
+      warn.map(function (w) { return h('div', { class: 'warn' }, w); }));
+  }));
+}
+
+function renderEdit() {
+  $('pinned').replaceChildren.apply($('pinned'), pins.length ? pins.map(function (id) {
+    var s = BY_ID[id];
+    return h('div', { class: 'row' }, h('span', null, s.name, h('small', null, s.routes.join(' ') + ' · ' + s.boro)),
+      h('button', { 'aria-label': 'remove ' + s.name, onclick: function () {
+        pins = pins.filter(function (p) { return p !== id; }); savePins(); renderEdit(); render();
+      } }, 'Remove'));
+  }) : [h('div', { class: 'none' }, 'None')]);
+
+  var found = searchStations(STATIONS, $('q').value, 12).filter(function (s) { return pins.indexOf(s.id) < 0; });
+  $('results').replaceChildren.apply($('results'), found.map(function (s) {
+    return h('div', { class: 'row' }, h('span', null, s.name, h('small', null, s.routes.join(' ') + ' · ' + s.boro)),
+      h('button', { 'aria-label': 'pin ' + s.name + ' ' + s.routes.join(' '), onclick: function () {
+        pins.push(s.id); savePins(); renderEdit(); refresh();
+      } }, 'Pin'));
+  }));
+}
+
+$('q').addEventListener('input', renderEdit);
+$('refresh').onclick = refresh;
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refresh(); });
+setInterval(function () { if (document.visibilityState === 'visible') refresh(); }, 30000);
+setInterval(function () { if (document.visibilityState === 'visible') render(); }, 5000);
+
+loadPins();
+if (!pins.length) $('edit').open = true;
+renderEdit();
+refresh();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
+</script>
+</body>
+</html>

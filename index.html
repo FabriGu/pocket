@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pocket</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0f11">
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0e0f11;color:#f2f3f5;font:17px/1.4 -apple-system,system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 24px) 20px 40px}
+h1{font-size:28px;margin:0 0 4px}
+p{color:#9aa0aa;margin:0 0 20px}
+a{display:flex;align-items:center;gap:14px;padding:12px;margin-bottom:10px;background:#1a1c20;
+  border:1px solid #2c2f36;border-radius:14px;color:inherit;text-decoration:none}
+img{width:48px;height:48px;border-radius:11px}
+small{display:block;color:#9aa0aa}
+</style>
+</head>
+<body>
+<h1>pocket</h1>
+<p>Open one in Safari, then Share → Add to Home Screen.</p>
+<a href="gym.html"><img src="icons/gym.png" alt=""><span>Gym log<small>4-day upper/lower, last time's numbers</small></span></a>
+<a href="subway.html"><img src="icons/subway.png" alt=""><span>Subway<small>Arrivals at pinned stations</small></span></a>
+<a href="tuner.html"><img src="icons/tuner.png" alt=""><span>Tuner<small>Guitar, standard tuning</small></span></a>
+<a href="clock.html"><img src="icons/clock.png" alt=""><span>Chess clock<small>Two timers with increment</small></span></a>
+<a href="bikes.html"><img src="icons/bikes.png" alt=""><span>Bikes<small>Nearest Citi Bike stations</small></span></a>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline cache off:', e));
+</script>
+</body>
+</html>

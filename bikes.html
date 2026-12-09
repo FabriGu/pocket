@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bikes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bikes">
+<meta name="theme-color" content="#0e0f11">
+<link rel="apple-touch-icon" href="icons/bikes.png">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--acc:#4ade80;--warn:#fbbf24;--bad:#f87171}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 32px);-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;touch-action:manipulation}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+#status{color:var(--dim);font-size:14px}
+#status.bad{color:var(--bad)}
+#mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+#mode button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04130a;font-weight:600}
+canvas{display:block;width:100%;aspect-ratio:1;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+#q{width:100%;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-bottom:6px}
+a.row{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.n{color:var(--dim);font-variant-numeric:tabular-nums}
+.row small{display:block;color:var(--dim)}
+.count{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.count small{font-weight:400;font-size:12px}
+.c0{color:var(--dim)}.c1{color:var(--warn)}.c2{color:var(--acc)}
+.none{color:var(--dim);padding:10px 0}
+</style>
+</head>
+<body>
+<header>
+  <span id="status" role="status">Loading…</span>
+  <button id="refresh">Refresh</button>
+</header>
+<div id="mode">
+  <button id="mbikes" aria-pressed="true">Find a bike</button>
+  <button id="mdocks" aria-pressed="false">Find a dock</button>
+</div>
+<canvas id="map" width="720" height="720" aria-label="Dot map of the nearest stations, you in the centre, north up"></canvas>
+<input id="q" type="search" placeholder="Or search a station by name" autocomplete="off" aria-label="Search stations by name">
+<div id="list"></div>
+
+<script id="logic">
+// Pure logic, no DOM, no network. test.mjs runs this block under Node.
+var KEY = 'pocket.bikes.v1';
+// Citi Bike public GBFS: free, keyless, CORS-open. Not compressed on the wire:
+// information is about 800 KB, status about 1 MB.
+var GBFS = 'https://gbfs.lyft.com/gbfs/2.3/bkn/en/';
+var INFO_MAX_AGE_MS = 24 * 3600 * 1000;   // station names and positions rarely change
+
+function num(x) { return Number.isFinite(x) ? x : 0; }
+
+// station_information.json -> [[id, name, lat, lon], ...] (small enough to keep in localStorage)
+function compactInfo(json) {
+  var list = json && json.data && json.data.stations;
+  if (!Array.isArray(list)) throw new Error('station list not in the expected format');
+  return list.filter(function (s) {
+    return s && typeof s.station_id === 'string' && typeof s.name === 'string' && Number.isFinite(s.lat) && Number.isFinite(s.lon);
+  }).map(function (s) { return [s.station_id, s.name.slice(0, 80), s.lat, s.lon]; });
+}
+
+// Compact info + station_status.json -> one row per installed station.
+// num_bikes_available counts e-bikes too, so classic = bikes - ebikes.
+function joinStatus(info, statusJson) {
+  var list = statusJson && statusJson.data && statusJson.data.stations;
+  if (!Array.isArray(list)) throw new Error('station status not in the expected format');
+  var by = {};
+  list.forEach(function (s) { if (s && typeof s.station_id === 'string') by[s.station_id] = s; });
+  var out = [];
+  info.forEach(function (i) {
+    var s = by[i[0]];
+    if (!s || !s.is_installed) return;
+    var ebikes = num(s.num_ebikes_available), bikes = num(s.num_bikes_available);
+    out.push({ id: i[0], name: i[1], lat: i[2], lon: i[3],
+      bikes: s.is_renting ? Math.max(0, bikes - ebikes) : 0, ebikes: s.is_renting ? ebikes : 0,
+      docks: s.is_returning ? num(s.num_docks_available) : 0,
+      off: !s.is_renting && !s.is_returning });
+  });
+  return out;
+}
+
+// Great-circle distance in metres.
+function distM(lat1, lon1, lat2, lon2) {
+  var r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2), b = Math.sin((lon2 - lon1) * r / 2);
+  var h = a * a + Math.cos(lat1 * r) * Math.cos(lat2 * r) * b * b;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+function nearest(stations, lat, lon, n) {
+  return stations.map(function (s) {
+    var o = {}; for (var k in s) o[k] = s[k];
+    o.dist = distM(lat, lon, s.lat, s.lon);
+    return o;
+  }).sort(function (a, b) { return a.dist - b.dist; }).slice(0, n);
+}
+
+function searchByName(stations, q, n) {
+  q = q.trim().toLowerCase();
+  return q ? stations.filter(function (s) { return s.name.toLowerCase().indexOf(q) >= 0; }).slice(0, n) : [];
+}
+
+// Metres east and north of (lat0, lon0). Flat-earth is fine across a few city blocks.
+function offsetM(lat0, lon0, lat, lon) {
+  return { x: (lon - lon0) * 111320 * Math.cos(lat0 * Math.PI / 180), y: (lat - lat0) * 110540 };
+}
+
+function fmtDist(m) { return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km'; }
+
+// 0 none, 1 a few, 2 plenty: drives the colour.
+function level(count) { return count <= 0 ? 0 : count < 4 ? 1 : 2; }
+</script>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var info = null, infoAt = 0, stations = [], statusAt = 0, here = null, hereNote = '', mode = 'bikes', problem = '';
+var COLORS = ['#6b7280', '#fbbf24', '#4ade80'];
+
+function h(tag, attrs) {
+  var e = document.createElement(tag);
+  for (var k in attrs || {}) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) {
+    if (c != null && c !== false) e.append(c);   // text nodes only: station names come from the network
+  });
+  return e;
+}
+
+function setStatus(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
+
+async function getJson(name) {
+  var res = await fetch(GBFS + name + '.json', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error('Citi Bike answered ' + res.status);
+  return res.json();
+}
+
+function loadSaved() {
+  try {
+    var s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (Array.isArray(s.info) && Number.isFinite(s.infoAt)) { info = s.info; infoAt = s.infoAt; }
+    if (s.here && Number.isFinite(s.here.lat) && Number.isFinite(s.here.lon)) { here = s.here; hereNote = 'last known place'; }
+  } catch (e) { console.warn('saved data not readable:', e); }
+}
+function saveAll() {
+  try { localStorage.setItem(KEY, JSON.stringify({ info: info, infoAt: infoAt, here: here })); }
+  catch (e) { console.warn('not saved:', e); }   // only a cache: the next open downloads again
+}
+
+function locate() {
+  return new Promise(function (resolve) {
+    if (!navigator.geolocation) { hereNote = 'no location on this device'; return resolve(); }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      here = { lat: p.coords.latitude, lon: p.coords.longitude }; hereNote = '';
+      resolve();
+    }, function (e) {
+      hereNote = e.code === 1 ? 'location is blocked (Settings → Privacy → Location Services → Safari Websites)' :
+        e.code === 3 ? 'location timed out' : 'location unavailable';
+      if (here) hereNote += ', using last known place';
+      resolve();
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+  });
+}
+
+var loading = false;
+async function refresh() {
+  if (loading) return;
+  loading = true; problem = '';
+  setStatus('Loading…');
+  var where = locate();
+  try {
+    if (!info || Date.now() - infoAt > INFO_MAX_AGE_MS) {
+      try { info = compactInfo(await getJson('station_information')); infoAt = Date.now(); }
+      catch (e) { if (!info) throw e; console.warn('using saved station list:', e); }
+    }
+    stations = joinStatus(info, await getJson('station_status'));
+    statusAt = Date.now();
+  } catch (e) {
+    problem = navigator.onLine === false ? 'offline' : (e.name === 'TimeoutError' ? 'Citi Bike timed out' : e.message);
+  }
+  await where;
+  saveAll();
+  loading = false;
+  render();
+}
+
+function count(s) { return mode === 'bikes' ? s.bikes + s.ebikes : s.docks; }
+
+function render() {
+  var age = statusAt ? Math.round((Date.now() - statusAt) / 1000) : -1;
+  var bits = [];
+  if (problem) bits.push((age < 0 ? 'No data: ' : 'Refresh failed: ') + problem);
+  if (age >= 0) bits.push('Updated ' + (age < 60 ? age + ' s' : Math.floor(age / 60) + ' min') + ' ago');
+  if (hereNote) bits.push(hereNote);
+  setStatus(bits.join(' · ') || 'Loading…', !!problem || age > 300);
+
+  $('mbikes').setAttribute('aria-pressed', String(mode === 'bikes'));
+  $('mdocks').setAttribute('aria-pressed', String(mode === 'docks'));
+
+  var q = $('q').value;
+  var rows = q.trim() ? searchByName(stations, q, 15).map(function (s) {
+    if (here) s.dist = distM(here.lat, here.lon, s.lat, s.lon);
+    return s;
+  }) : (here ? nearest(stations, here.lat, here.lon, 12) : []);
+
+  drawMap(q.trim() || !here ? [] : rows);
+
+  $('list').replaceChildren.apply($('list'), rows.length ? rows.map(function (s, i) {
+    var c = count(s);
+    return h('a', { class: 'row', href: 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w', 'aria-label': s.name + ', directions' },
+      h('span', { class: 'n' }, String(i + 1)),
+      h('span', null, s.name, h('small', null,
+        (s.dist != null ? fmtDist(s.dist) + ' · ' : '') + (s.off ? 'out of service' : s.bikes + ' classic · ' + s.ebikes + ' electric · ' + s.docks + ' docks'))),
+      h('span', { class: 'count c' + level(c) }, String(c), h('small', null, mode === 'bikes' ? ' bikes' : ' docks')));
+  }) : [h('div', { class: 'none' }, !stations.length ? (problem ? 'No station data.' : 'Loading…') :
+      q.trim() ? 'No station with that name.' : 'No location yet. Search a station by name above.')]);
+}
+
+function drawMap(rows) {
+  var cv = $('map'), g = cv.getContext('2d'), W = cv.width, mid = W / 2;
+  g.clearRect(0, 0, W, W);
+  $('map').style.display = rows.length ? 'block' : 'none';
+  if (!rows.length) return;
+  var far = Math.max(150, rows[rows.length - 1].dist);
+  var scale = (mid - 44) / far;                      // px per metre; farthest listed station sits near the edge
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.strokeStyle = '#2c2f36'; g.fillStyle = '#9aa0aa'; g.font = '22px -apple-system, system-ui, sans-serif'; g.lineWidth = 2;
+  var ring = far > 1200 ? 500 : far > 500 ? 250 : 100;
+  for (var r = ring; r * scale < mid; r += ring) {
+    g.beginPath(); g.arc(mid, mid, r * scale, 0, 7); g.stroke();
+    g.fillText(fmtDist(r), mid, mid - r * scale - 14);
+  }
+  g.fillText('N', mid, 20);
+  g.fillStyle = '#60a5fa'; g.beginPath(); g.arc(mid, mid, 11, 0, 7); g.fill();      // you
+  rows.slice().reverse().forEach(function (s, j) {     // nearest drawn last, on top
+    var i = rows.length - 1 - j, o = offsetM(here.lat, here.lon, s.lat, s.lon);
+    var x = mid + o.x * scale, y = mid - o.y * scale;
+    g.fillStyle = COLORS[level(count(s))];
+    g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill();
+    g.fillStyle = '#0e0f11'; g.font = 'bold 24px -apple-system, system-ui, sans-serif';
+    g.fillText(String(i + 1), x, y + 1);
+  });
+}
+
+$('refresh').onclick = refresh;
+$('q').addEventListener('input', render);
+$('mbikes').onclick = function () { mode = 'bikes'; render(); };
+$('mdocks').onclick = function () { mode = 'docks'; render(); };
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && Date.now() - statusAt > 60000) refresh();
+});
+setInterval(function () { if (document.visibilityState === 'visible' && !loading) render(); }, 10000);
+
+loadSaved();
+refresh();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
+</script>
+</body>
+</html>

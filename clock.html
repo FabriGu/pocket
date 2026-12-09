@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chess clock</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Clock">
+<meta name="theme-color" content="#0e0f11">
+<link rel="apple-touch-icon" href="icons/clock.png">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--acc:#4ade80;--bad:#f87171}
+*{box-sizing:border-box}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);
+  font:16px/1.2 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.side{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:8px;border-radius:18px;
+  background:var(--card);border:2px solid var(--line);color:var(--dim);touch-action:none;padding:0;font:inherit}
+.side .t{font-size:min(26vw,18vh);font-weight:700;font-variant-numeric:tabular-nums}
+.side.on{background:#14351f;border-color:var(--acc);color:var(--fg)}
+.side.flag{background:#3b1212;border-color:var(--bad);color:var(--fg)}
+#top{transform:rotate(180deg)}
+#bar{display:flex;justify-content:center;align-items:center;gap:8px;padding:0 8px}
+#bar button,#bar select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;touch-action:manipulation}
+#msg{color:var(--dim);font-size:13px;text-align:center}
+#msg:empty{display:none}
+</style>
+</head>
+<body>
+<button class="side" id="top" aria-label="Top player"><span class="t"></span><span class="m"></span></button>
+<div id="bar">
+  <button id="pause">Pause</button>
+  <select id="preset" aria-label="Time control"></select>
+  <button id="reset">Reset</button>
+</div>
+<div id="msg"></div>
+<button class="side" id="bottom" aria-label="Bottom player"><span class="t"></span><span class="m"></span></button>
+
+<script id="logic">
+// Pure logic, no DOM, no timers. test.mjs runs this block under Node.
+// Player 0 is the top side, player 1 the bottom. turn = whose clock is running, -1 before the first tap.
+var KEY = 'pocket.clock.v1';
+var PRESETS = [[1, 0], [3, 0], [3, 2], [5, 0], [5, 3], [10, 0], [10, 5], [15, 10], [30, 0], [60, 0]];   // minutes, increment seconds
+
+function newClock(minutes, incSeconds) {
+  return { left: [minutes * 60000, minutes * 60000], inc: incSeconds * 1000, turn: -1, flag: -1, moves: [0, 0] };
+}
+
+// `dt` ms passed on the running clock.
+function tick(c, dt) {
+  if (c.turn < 0 || c.flag >= 0) return c;
+  var left = c.left.slice();
+  left[c.turn] = Math.max(0, left[c.turn] - dt);
+  return { left: left, inc: c.inc, turn: c.turn, flag: left[c.turn] === 0 ? c.turn : -1, moves: c.moves };
+}
+
+// A player hits their own side. The first hit of the game starts the other clock;
+// after that only the player to move can hit, and they get the increment.
+function press(c, player) {
+  if (c.flag >= 0) return c;
+  if (c.turn < 0) return { left: c.left, inc: c.inc, turn: 1 - player, flag: -1, moves: c.moves };
+  if (c.turn !== player) return c;
+  var left = c.left.slice(), moves = c.moves.slice();
+  left[player] += c.inc;
+  moves[player]++;
+  return { left: left, inc: c.inc, turn: 1 - player, flag: -1, moves: moves };
+}
+
+// 1:05:09, 4:59, and tenths under 20 s. Whole seconds round up so 5:00 shows until a full second is gone.
+function fmt(ms) {
+  if (ms < 20000) return (Math.ceil(ms / 100) / 10).toFixed(1);
+  var s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), p = function (n) { return String(n).padStart(2, '0'); };
+  return h ? h + ':' + p(m) + ':' + p(s % 60) : m + ':' + p(s % 60);
+}
+</script>
+
+<script>
+var $ = function (id) { return document.getElementById(id); };
+var sides = [$('top'), $('bottom')];
+var preset = 3, clock, paused = false, last = 0, lock = null;
+
+try { var saved = localStorage.getItem(KEY), p = Number(saved); if (saved !== null && Number.isInteger(p) && p >= 0 && p < PRESETS.length) preset = p; } catch (e) { console.warn(e); }
+
+PRESETS.forEach(function (pr, i) {
+  var o = document.createElement('option');
+  o.value = i; o.textContent = pr[0] + ' + ' + pr[1];
+  $('preset').append(o);
+});
+$('preset').value = preset;
+
+function running() { return clock.turn >= 0 && clock.flag < 0 && !paused; }
+
+// Keeps the screen on while a clock runs. Not every browser has it; the game still works.
+async function wake() {
+  try {
+    if (running() && !lock && navigator.wakeLock) {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', function () { lock = null; });
+    } else if (!running() && lock) { await lock.release(); lock = null; }
+    if (!navigator.wakeLock) $('msg').textContent = 'This browser cannot keep the screen on. Set Auto-Lock to Never while playing.';
+  } catch (e) { console.warn('wake lock:', e); }
+}
+
+function draw() {
+  sides.forEach(function (el, i) {
+    el.querySelector('.t').textContent = fmt(clock.left[i]);
+    el.querySelector('.m').textContent = clock.flag === i ? 'Out of time' : clock.moves[i] ? clock.moves[i] + (clock.moves[i] === 1 ? ' move' : ' moves') : (clock.turn < 0 ? 'Tap to start the other clock' : '');
+    el.className = 'side' + (clock.flag === i ? ' flag' : clock.turn === i && !paused ? ' on' : '');
+  });
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  $('pause').disabled = clock.turn < 0 || clock.flag >= 0;
+}
+
+function reset() {
+  clock = newClock(PRESETS[preset][0], PRESETS[preset][1]);
+  paused = false;
+  draw(); wake();
+}
+
+function step() {
+  var now = performance.now();
+  if (running()) { clock = tick(clock, now - last); draw(); if (clock.flag >= 0) wake(); }
+  last = now;
+}
+
+sides.forEach(function (el, i) {
+  // pointerdown, not click: the clock must switch the instant a finger lands.
+  el.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    if (paused) return;
+    step();                      // charge the time up to this instant to the player who was on move
+    clock = press(clock, i);
+    draw(); wake();
+  });
+});
+
+$('pause').onclick = function () { step(); paused = !paused; last = performance.now(); draw(); wake(); };
+$('reset').onclick = function () {
+  if (clock.turn >= 0 && clock.flag < 0 && !confirm('Reset the clock?')) return;
+  reset();
+};
+$('preset').onchange = function () {
+  if (clock.turn >= 0 && clock.flag < 0 && !confirm('Start a new game with this time control?')) { this.value = preset; return; }
+  preset = Number(this.value);
+  try { localStorage.setItem(KEY, String(preset)); } catch (e) { console.warn(e); }
+  reset();
+};
+
+// A locked phone or a switched app pauses the game instead of silently eating someone's time.
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') { step(); if (running()) paused = true; }
+  else last = performance.now();
+  draw(); wake();
+});
+
+reset();
+last = performance.now();
+setInterval(step, 100);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
+</script>
+</body>
+</html>
