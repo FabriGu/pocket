@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="bikes">
 <head>
 <meta charset="utf-8">
 <title>Bikes</title>
@@ -8,44 +8,804 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Bikes">
-<meta name="theme-color" content="#0e0f11">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C0C0E" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icons/bikes.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="icons/splash-bikes-light.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="icons/splash-bikes-dark.png">
+<style id="base">
+:root {
+  color-scheme: light dark;
+  --font: -apple-system, system-ui, sans-serif;
+  --font-round: ui-rounded, -apple-system, system-ui, sans-serif;
+
+  --bg: #FFFFFF;
+  --bg-grouped: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-raised: #E9E9EF;
+  --separator: rgba(20, 20, 23, 0.11);
+
+  --text: #141417;
+  --text-2: #585862;
+  --text-3: #6C6C75;
+
+  --accent: var(--text);
+  --on-accent: #FFFFFF;
+  --accent-tint: rgba(20, 20, 23, 0.08);
+
+  --good: #128347;
+  --warn: #AD5800;
+  --bad: #D92D20;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  --fs-13: 13px;
+  --fs-15: 15px;
+  --fs-17: 17px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-34: 34px;
+
+  --shadow: 0 2px 10px rgba(20, 20, 23, 0.08), 0 1px 2px rgba(20, 20, 23, 0.05);
+  --dur: 180ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #FFFFFF; --accent-tint: rgba(255, 90, 60, 0.12); }
+:root[data-app="subway"] { --accent: #2F6BFF; --on-accent: #FFFFFF; --accent-tint: rgba(47, 107, 255, 0.12); }
+:root[data-app="tuner"]  { --accent: #12B76A; --on-accent: #FFFFFF; --accent-tint: rgba(18, 183, 106, 0.12); }
+:root[data-app="clock"]  { --accent: #7C5CFF; --on-accent: #FFFFFF; --accent-tint: rgba(124, 92, 255, 0.12); }
+:root[data-app="bikes"]  { --accent: #0A9BD6; --on-accent: #FFFFFF; --accent-tint: rgba(10, 155, 214, 0.12); }
+:root[data-app="index"]  { --accent: var(--text); --on-accent: var(--surface); --accent-tint: rgba(20, 20, 23, 0.08); }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0C0C0E;
+    --bg-grouped: #0C0C0E;
+    --surface: #1A1A1E;
+    --surface-raised: #26262C;
+    --separator: rgba(245, 245, 247, 0.12);
+
+    --text: #F5F5F7;
+    --text-2: #A0A0AB;
+    --text-3: #8C8C98;
+
+    --good: #34D399;
+    --warn: #FBBF24;
+    --bad: #FF5C54;
+
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+
+  :root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #FFFFFF; --accent-tint: rgba(255, 90, 60, 0.18); }
+  :root[data-app="subway"] { --accent: #5286FF; --on-accent: #FFFFFF; --accent-tint: rgba(82, 134, 255, 0.18); }
+  :root[data-app="tuner"]  { --accent: #26CF7E; --on-accent: #052214; --accent-tint: rgba(38, 207, 126, 0.18); }
+  :root[data-app="clock"]  { --accent: #967DFF; --on-accent: #FFFFFF; --accent-tint: rgba(150, 125, 255, 0.18); }
+  :root[data-app="bikes"]  { --accent: #2CB5EC; --on-accent: #041D29; --accent-tint: rgba(44, 181, 236, 0.18); }
+  :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--bg); --accent-tint: rgba(245, 245, 247, 0.12); }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg-grouped);
+  color: var(--text);
+  font: var(--fs-17)/1.4 var(--font);
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font: inherit; color: inherit; }
+input, select { font-size: max(16px, 1em); }
+button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.ico { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.page {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + var(--s-4))
+           max(var(--s-4), env(safe-area-inset-right))
+           calc(env(safe-area-inset-bottom) + var(--s-8))
+           max(var(--s-4), env(safe-area-inset-left));
+}
+.hdr { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-5); }
+.hdr-text { min-width: 0; }
+.title, .hdr h1 {
+  margin: 0;
+  font-family: var(--font-round);
+  font-size: var(--fs-34);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.sub { margin: var(--s-1) 0 0; font-size: var(--fs-15); color: var(--text-2); }
+.sec-label {
+  margin: var(--s-6) 0 var(--s-2);
+  padding: 0 var(--s-4);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.num { font-family: var(--font-round); font-variant-numeric: tabular-nums; }
+
+.card { background: var(--surface); border-radius: var(--r-md); padding: var(--s-4); }
+.group { background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s-3) var(--s-4);
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.group > .row + .row::before {
+  content: "";
+  position: absolute;
+  left: var(--s-4);
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--separator);
+  transform: scaleY(0.5);
+  transform-origin: top;
+}
+a.row, button.row {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color var(--dur) var(--ease);
+}
+a.row:active, button.row:active:not(:disabled) { background: var(--surface-raised); }
+.row:focus-visible { outline-offset: -2px; }
+.row-body { flex: 1; min-width: 0; }
+.row-title { display: block; font-size: var(--fs-17); font-weight: 600; line-height: 1.25; }
+.row-sub { display: block; margin-top: 2px; font-size: var(--fs-13); color: var(--text-2); line-height: 1.3; }
+.chev { color: var(--text-3); }
+
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--s-1);
+  padding: 3px;
+  background: var(--surface-raised);
+  border-radius: var(--r-md);
+}
+.seg button {
+  min-height: 44px;
+  padding: 0 var(--s-1);
+  border: 0;
+  border-radius: calc(var(--r-md) - 3px);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-15);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.seg button:active:not(:disabled) { transform: scale(0.97); }
+.seg button[aria-pressed="true"],
+.seg button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-17);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.btn:active:not(:disabled) { transform: scale(0.97); opacity: 0.84; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-secondary { background: var(--surface-raised); color: var(--text); }
+.btn-destructive { background: var(--bad); color: #FFFFFF; }
+.btn-ghost { background: transparent; color: var(--accent); }
+.btn-sm { padding: 0 var(--s-3); font-size: var(--fs-15); }
+.btn-block { width: 100%; }
+
+.input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--fs-17);
+}
+.input::placeholder { color: var(--text-3); }
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  min-height: 46px;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.stepper-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.stepper-btn:active:not(:disabled) { background: var(--separator); transform: scale(0.92); }
+.stepper-btn:disabled { opacity: 0.35; pointer-events: none; }
+.stepper-btn:focus-visible { outline-offset: -2px; }
+.stepper-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
+}
+.stepper-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-round);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.15;
+  -moz-appearance: textfield;
+}
+.stepper-field input::-webkit-inner-spin-button,
+.stepper-field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper-field input:focus { outline: none; }
+.stepper:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.stepper-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.status { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-13); color: var(--text-2); min-height: 20px; }
+.status.is-good { color: var(--good); }
+.status.is-warn { color: var(--warn); }
+.status.is-bad { color: var(--bad); }
+
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 28%, transparent);
+  color: var(--text);
+  font-size: var(--fs-15);
+}
+.banner:empty { display: none; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--s-4));
+  z-index: 50;
+  max-width: calc(100vw - var(--s-8));
+  padding: var(--s-3) var(--s-4);
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--fs-15);
+  font-weight: 500;
+  text-align: center;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-8) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  text-align: center;
+}
+.empty-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-tint);
+  color: var(--accent);
+  margin-bottom: var(--s-1);
+}
+.empty h2 { margin: 0; font-family: var(--font-round); font-size: var(--fs-20); font-weight: 700; }
+.empty p { margin: 0; max-width: 28ch; font-size: var(--fs-15); color: var(--text-2); }
+.empty .btn { margin-top: var(--s-2); }
+
+.sheet {
+  width: 100%;
+  max-width: 540px;
+  max-height: 85dvh;
+  margin: auto auto 0;
+  padding: var(--s-2) var(--s-4) calc(env(safe-area-inset-bottom) + var(--s-5));
+  border: 0;
+  border-top: 1px solid var(--separator);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+}
+.sheet::backdrop { background: rgba(0, 0, 0, 0.44); }
+.sheet[open] { animation: sheet-in var(--dur) var(--ease); }
+.sheet[open]::backdrop { animation: fade-in var(--dur) var(--ease); }
+.sheet-handle { width: 36px; height: 5px; margin: var(--s-1) auto var(--s-4); border-radius: 999px; background: var(--text-3); opacity: 0.35; }
+.sheet-title { margin: 0 0 var(--s-1); font-family: var(--font-round); font-size: var(--fs-20); font-weight: 700; }
+.sheet-sub { margin: 0 0 var(--s-4); font-size: var(--fs-15); color: var(--text-2); }
+.sheet-actions { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-4); }
+.sheet .group { background: var(--bg-grouped); }
+@media (prefers-color-scheme: dark) {
+  .sheet .group { background: var(--surface-raised); }
+}
+.sheet .group > button.row:active:not(:disabled) { background: var(--separator); }
+
+@keyframes sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+</style>
 <style>
-:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--acc:#4ade80;--warn:#fbbf24;--bad:#f87171}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,system-ui,sans-serif;
-  padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 32px);-webkit-tap-highlight-color:transparent}
-button,input{font:inherit;color:inherit}
-button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;touch-action:manipulation}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
-#status{color:var(--dim);font-size:14px}
-#status.bad{color:var(--bad)}
-#mode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
-#mode button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#04130a;font-weight:600}
-canvas{display:block;width:100%;aspect-ratio:1;background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
-#q{width:100%;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-bottom:6px}
-a.row{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
-.n{color:var(--dim);font-variant-numeric:tabular-nums}
-.row small{display:block;color:var(--dim)}
-.count{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
-.count small{font-weight:400;font-size:12px}
-.c0{color:var(--dim)}.c1{color:var(--warn)}.c2{color:var(--acc)}
-.none{color:var(--dim);padding:10px 0}
+.hdr { align-items: flex-start; margin-bottom: var(--s-4); }
+.hdr .btn { margin-top: 2px; flex-shrink: 0; }
+.hdr-sub.status { margin-top: var(--s-1); font-size: var(--fs-15); line-height: 1.35; }
+
+#refresh.is-loading .ico { animation: spin 900ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+#mode { margin-bottom: var(--s-4); }
+
+.banner.is-warn {
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 28%, transparent);
+}
+.banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.banner-msg { flex: 1; min-width: 0; line-height: 1.35; }
+.banner .btn { flex-shrink: 0; }
+
+.map-card { padding: var(--s-3); margin-bottom: var(--s-4); }
+.map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding: 0 var(--s-1) var(--s-2);
+}
+.map-title {
+  font-size: var(--fs-13);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.map-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-13);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+.legend-dot.is-good { background: var(--good); }
+.legend-dot.is-warn { background: var(--warn); }
+.legend-dot.is-bad { background: var(--bad); }
+
+.map-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-sm);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.map-hint {
+  margin: var(--s-2) 0 0;
+  padding: 0 var(--s-1);
+  font-size: var(--fs-13);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.map-sel {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--separator);
+}
+.map-sel-body { flex: 1; min-width: 0; }
+.map-sel-name {
+  display: block;
+  font-size: var(--fs-15);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.map-sel-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-13);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.icon-btn:active:not(:disabled) { background: var(--surface-raised); transform: scale(0.94); }
+
+.search-wrap { position: relative; margin-bottom: var(--s-3); }
+.search-ico {
+  position: absolute;
+  left: var(--s-3);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.search-input { padding-left: 38px; padding-right: 44px; }
+.search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.search-clear {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.search-clear .ico { width: 16px; height: 16px; }
+
+.list-label { margin-top: var(--s-4); }
+
+.station-row {
+  padding: 0;
+  gap: 0;
+  align-items: stretch;
+  transition: background-color var(--dur) var(--ease);
+}
+.station-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.station-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 64px;
+  padding: var(--s-3) var(--s-2) var(--s-3) var(--s-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+button.station-main {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color var(--dur) var(--ease);
+}
+button.station-main:active:not(:disabled) { background: var(--surface-raised); }
+.station-main:focus-visible { outline-offset: -2px; }
+
+.st-badge {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-13);
+  font-weight: 700;
+  color: var(--bg);
+}
+.st-badge.lv-2 { background: var(--good); }
+.st-badge.lv-1 { background: var(--warn); }
+.st-badge.lv-0 { background: var(--bad); }
+.st-badge.is-off { background: var(--surface-raised); color: var(--text-2); }
+
+.st-dot {
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  margin: 0 8px;
+}
+.st-dot.lv-2 { background: var(--good); }
+.st-dot.lv-1 { background: var(--warn); }
+.st-dot.lv-0 { background: var(--bad); }
+.st-dot.is-off { background: var(--text-3); }
+
+.st-info { flex: 1; min-width: 0; }
+.st-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+.st-name {
+  font-size: var(--fs-17);
+  font-weight: 600;
+  line-height: 1.25;
+  min-width: 0;
+}
+.st-dist {
+  flex-shrink: 0;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.st-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  margin-top: 6px;
+}
+.metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-13);
+  color: var(--text-2);
+  line-height: 1.2;
+}
+.metric .ico { width: 15px; height: 15px; }
+.metric-val {
+  font-size: var(--fs-15);
+  font-weight: 700;
+  color: var(--text);
+}
+.metric.is-focus.lv-2 .ico,
+.metric.is-focus.lv-2 .metric-val { color: var(--good); }
+.metric.is-focus.lv-1 .ico,
+.metric.is-focus.lv-1 .metric-val { color: var(--warn); }
+.metric.is-focus.lv-0 .ico,
+.metric.is-focus.lv-0 .metric-val { color: var(--bad); }
+.metric.is-dim .ico,
+.metric.is-dim .metric-val { color: var(--text-2); }
+
+.st-off {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  font-size: var(--fs-13);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.maps-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 52px;
+  min-height: 44px;
+  align-self: center;
+  margin: var(--s-2) var(--s-3) var(--s-2) var(--s-1);
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--accent-tint);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.maps-link .ico { width: 16px; height: 16px; color: var(--accent); }
+.maps-link:active { transform: scale(0.95); opacity: 0.8; }
+
+.empty-ico.is-bad {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
+}
+.empty-ico.is-warn {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.empty-ico.is-spin .ico { animation: spin 1000ms linear infinite; }
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+}
+.empty-actions .btn { margin-top: 0; }
+
+.step-num {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-tint);
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: 700;
+}
 </style>
 </head>
 <body>
-<header>
-  <span id="status" role="status">Loading…</span>
-  <button id="refresh">Refresh</button>
-</header>
-<div id="mode">
-  <button id="mbikes" aria-pressed="true">Find a bike</button>
-  <button id="mdocks" aria-pressed="false">Find a dock</button>
+<div class="page">
+  <header class="hdr">
+    <div class="hdr-text">
+      <h1>Bikes</h1>
+      <p class="sub status hdr-sub" id="status" role="status">Loading…</p>
+    </div>
+    <button type="button" class="btn btn-secondary btn-sm" id="refresh" aria-label="Refresh station counts">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      <span>Refresh</span>
+    </button>
+  </header>
+
+  <div id="mode" class="seg" role="group" aria-label="Availability mode">
+    <button type="button" id="mbikes" aria-pressed="true">Find a bike</button>
+    <button type="button" id="mdocks" aria-pressed="false">Find a dock</button>
+  </div>
+
+  <div id="banner" class="banner" role="alert"></div>
+
+  <section id="map-card" class="card map-card" hidden>
+    <div class="map-head">
+      <span class="map-title" id="map-title">Nearby bikes</span>
+      <div class="map-legend" aria-hidden="true">
+        <span class="legend-item"><span class="legend-dot is-good"></span>4+</span>
+        <span class="legend-item"><span class="legend-dot is-warn"></span>1–3</span>
+        <span class="legend-item"><span class="legend-dot is-bad"></span>0</span>
+      </div>
+    </div>
+    <canvas id="map" class="map-canvas" width="720" height="720" aria-label="Dot map of the nearest stations, you in the centre, north up"></canvas>
+    <div id="map-foot"></div>
+  </section>
+
+  <div class="search-wrap">
+    <svg class="ico search-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14z"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" class="input search-input" type="search" placeholder="Search stations by name" autocomplete="off" aria-label="Search stations by name">
+    <button type="button" id="clear-q" class="icon-btn search-clear" aria-label="Clear search" hidden>
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6l-12 12"/></svg>
+    </button>
+  </div>
+
+  <h2 class="sec-label list-label" id="list-label" hidden>Nearest stations</h2>
+  <div id="list" class="group" hidden></div>
+  <div id="empty" class="empty" hidden></div>
 </div>
-<canvas id="map" width="720" height="720" aria-label="Dot map of the nearest stations, you in the centre, north up"></canvas>
-<input id="q" type="search" placeholder="Or search a station by name" autocomplete="off" aria-label="Search stations by name">
-<div id="list"></div>
+
+<dialog id="loc-sheet" class="sheet" aria-labelledby="loc-sheet-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <h2 class="sheet-title" id="loc-sheet-title">Turn on location</h2>
+  <p class="sheet-sub">Allow Safari to share your location so Bikes can rank and map the nearest Citi Bike docks.</p>
+  <div class="group">
+    <div class="row">
+      <span class="step-num num" aria-hidden="true">1</span>
+      <span class="row-body">
+        <span class="row-title">Open iPhone Settings</span>
+        <span class="row-sub">Go to Privacy &amp; Security → Location Services.</span>
+      </span>
+    </div>
+    <div class="row">
+      <span class="step-num num" aria-hidden="true">2</span>
+      <span class="row-body">
+        <span class="row-title">Choose Safari Websites</span>
+        <span class="row-sub">Select While Using the App for live nearby stations.</span>
+      </span>
+    </div>
+    <div class="row">
+      <span class="step-num num" aria-hidden="true">3</span>
+      <span class="row-body">
+        <span class="row-title">Return and try again</span>
+        <span class="row-sub">Or search any station by name without location.</span>
+      </span>
+    </div>
+  </div>
+  <div class="sheet-actions">
+    <button type="button" class="btn btn-primary btn-block" id="loc-retry">Try location again</button>
+    <button type="button" class="btn btn-secondary btn-block" id="loc-close">Done</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script id="logic">
 // Pure logic, no DOM, no network. test.mjs runs this block under Node.
@@ -119,19 +879,90 @@ function level(count) { return count <= 0 ? 0 : count < 4 ? 1 : 2; }
 
 <script>
 var $ = function (id) { return document.getElementById(id); };
-var info = null, infoAt = 0, stations = [], statusAt = 0, fetchedAt = 0, here = null, hereNote = '', mode = 'bikes', problem = '';
-var COLORS = ['#6b7280', '#fbbf24', '#4ade80'];
+var info = null, infoAt = 0, stations = [], statusAt = 0, fetchedAt = 0;
+var here = null, hereNote = '', locState = 'idle', locating = false;
+var mode = 'bikes', problem = '', selectedId = null, mapDots = [], toastTimer = 0;
+
+var ICONS = {
+  bike: [
+    'M2 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
+    'M15 17a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0',
+    'M5.5 17L10 10h5l3.5 7',
+    'M10 10l-1.5-3H7',
+    'M15 10l-1-3h2.5'
+  ],
+  ebike: ['M13 2L4 14h7l-1 8 9-12h-7l1-8z'],
+  dock: [
+    'M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z',
+    'M10 16V8h3.5a2.5 2.5 0 0 1 0 5H10'
+  ],
+  maps: ['M3 11l18-8-8 18-2-8-8-2z'],
+  close: ['M6 6l12 12', 'M18 6l-12 12'],
+  pin: ['M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z', 'M12 12.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z'],
+  pinOff: ['M12 21s-6-5.33-6-10a6 6 0 0 1 9.33-5', 'M17.8 9.5c.13.48.2.98.2 1.5 0 4.67-6 10-6 10', 'M3 3l18 18'],
+  offline: ['M2 2l20 20', 'M8.5 16.5a5 5 0 0 1 7 0', 'M5 12.55a11 11 0 0 1 5.17-2.39', 'M14.2 10.1a11 11 0 0 1 4.8 2.45', 'M12 20h.01'],
+  alert: ['M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z', 'M12 8v5', 'M12 16.5h.01'],
+  search: ['M11 4a7 7 0 1 0 0 14 7 7 0 1 0 0-14z', 'M20 20l-3.5-3.5'],
+  refresh: ['M21 12a9 9 0 1 1-2.64-6.36', 'M21 3v6h-6']
+};
+
+function svg(paths, cls) {
+  var ns = 'http://www.w3.org/2000/svg';
+  var el = document.createElementNS(ns, 'svg');
+  el.setAttribute('class', cls ? 'ico ' + cls : 'ico');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  [].concat(paths).forEach(function (d) {
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    el.appendChild(p);
+  });
+  return el;
+}
 
 function h(tag, attrs) {
   var e = document.createElement(tag);
-  for (var k in attrs || {}) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+  for (var k in attrs || {}) {
+    if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'class') e.className = attrs[k];
+    else if (k === 'disabled') e.disabled = !!attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
   for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) {
     if (c != null && c !== false) e.append(c);   // text nodes only: station names come from the network
   });
   return e;
 }
 
-function setStatus(text, bad) { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; }
+function toast(msg) {
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('is-open');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('is-open'); }, 2600);
+}
+
+function wireSheet(dlg) {
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+}
+
+function tok(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function fmtAge(sec) {
+  return sec < 60 ? sec + ' s' : Math.floor(sec / 60) + ' min';
+}
+
+function mapsHref(s) {
+  return 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w';
+}
+
+function setStatus(text, tone) {
+  var el = $('status');
+  el.textContent = text;
+  el.className = 'sub status hdr-sub' + (tone ? ' is-' + tone : '');
+}
 
 async function getJson(name) {
   var res = await fetch(GBFS + name + '.json', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
@@ -143,7 +974,11 @@ function loadSaved() {
   try {
     var s = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (Array.isArray(s.info) && Number.isFinite(s.infoAt)) { info = s.info; infoAt = s.infoAt; }
-    if (s.here && Number.isFinite(s.here.lat) && Number.isFinite(s.here.lon)) { here = s.here; hereNote = 'last known place'; }
+    if (s.here && Number.isFinite(s.here.lat) && Number.isFinite(s.here.lon)) {
+      here = s.here;
+      hereNote = 'last known place';
+      locState = 'saved';
+    }
   } catch (e) { console.warn('saved data not readable:', e); }
 }
 function saveAll() {
@@ -152,27 +987,52 @@ function saveAll() {
 }
 
 function locate() {
+  locating = true;
   return new Promise(function (resolve) {
-    if (!navigator.geolocation) { hereNote = 'no location on this device'; return resolve(); }
+    if (!navigator.geolocation) {
+      hereNote = 'no location on this device';
+      locState = 'unsupported';
+      locating = false;
+      return resolve();
+    }
     navigator.geolocation.getCurrentPosition(function (p) {
-      here = { lat: p.coords.latitude, lon: p.coords.longitude }; hereNote = '';
+      here = { lat: p.coords.latitude, lon: p.coords.longitude };
+      hereNote = '';
+      locState = 'ok';
+      locating = false;
       resolve();
     }, function (e) {
+      locState = e.code === 1 ? 'denied' : e.code === 3 ? 'timeout' : 'unavailable';
       hereNote = e.code === 1 ? 'location is blocked (Settings → Privacy → Location Services → Safari Websites)' :
         e.code === 3 ? 'location timed out' : 'location unavailable';
       if (here) hereNote += ', using last known place';
+      locating = false;
       resolve();
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
   });
 }
 
+function retryLocate() {
+  if (locating) return;
+  locating = true;
+  render();
+  locate().then(function () {
+    saveAll();
+    render();
+    if (locState === 'ok') toast('Location updated');
+    else if (locState === 'denied') toast('Location is still blocked in Settings');
+    else if (locState === 'timeout') toast('Location timed out');
+    else toast('Location unavailable');
+  });
+}
+
 var loading = false;
-async function refresh() {
+async function refresh(manual) {
   if (loading) return;
   loading = true; problem = '';
-  setStatus('Loading…');
   // Not awaited: an unanswered permission prompt must not hold up the station data.
   locate().then(function () { saveAll(); render(); });
+  render();
   try {
     if (!info || Date.now() - infoAt > INFO_MAX_AGE_MS) {
       try { info = compactInfo(await getJson('station_information')); infoAt = Date.now(); }
@@ -189,70 +1049,419 @@ async function refresh() {
   saveAll();
   loading = false;
   render();
+  if (manual) toast(problem ? (problem === 'offline' ? 'You\'re offline' : 'Refresh failed') : 'Stations updated');
 }
 
 function count(s) { return mode === 'bikes' ? s.bikes + s.ebikes : s.docks; }
 
+function focusSearch() {
+  var el = $('q');
+  el.focus();
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+}
+
+function renderBanner(age, hasQuery) {
+  var el = $('banner');
+  el.className = 'banner';
+  var isOffline = navigator.onLine === false;
+  if ((problem || isOffline) && stations.length) {
+    var msg = (problem === 'offline' || (!problem && isOffline))
+      ? 'You\'re offline. Showing counts from ' + fmtAge(Math.max(0, age)) + ' ago.'
+      : 'Refresh failed: ' + problem + '.';
+    if (!problem && isOffline) el.className = 'banner is-warn';
+    el.replaceChildren(h('div', { class: 'banner-row' },
+      h('span', { class: 'banner-msg' }, msg),
+      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: function () { refresh(true); } }, 'Retry')));
+    return;
+  }
+  if (!problem && age > 300 && stations.length) {
+    el.className = 'banner is-warn';
+    el.replaceChildren(h('div', { class: 'banner-row' },
+      h('span', { class: 'banner-msg' }, 'Counts are ' + Math.floor(age / 60) + ' min old and may be out of date.'),
+      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: function () { refresh(true); } }, 'Refresh')));
+    return;
+  }
+  if (!hasQuery && here && stations.length && (locState === 'denied' || locState === 'timeout' || locState === 'unavailable')) {
+    el.className = 'banner is-warn';
+    var isDenied = locState === 'denied';
+    var locMsg = isDenied
+      ? 'Location is off — showing your last known place.'
+      : locState === 'timeout'
+        ? 'Location timed out — showing your last known place.'
+        : 'Location unavailable — showing your last known place.';
+    el.replaceChildren(h('div', { class: 'banner-row' },
+      h('span', { class: 'banner-msg' }, locMsg),
+      h('button', {
+        type: 'button',
+        class: 'btn btn-secondary btn-sm',
+        onclick: isDenied ? function () { $('loc-sheet').showModal(); } : retryLocate
+      }, isDenied ? 'How to enable' : 'Try again')));
+    return;
+  }
+  el.replaceChildren();
+}
+
+function renderEmpty(q) {
+  var el = $('empty');
+  var ico = ICONS.pin, icoTone = '', title = '', desc = '', actions = [];
+
+  if (!stations.length) {
+    if (problem) {
+      var isOff = problem === 'offline';
+      ico = isOff ? ICONS.offline : ICONS.alert;
+      icoTone = 'is-bad';
+      title = isOff ? 'You\'re offline' : 'Couldn\'t load stations';
+      desc = isOff
+        ? 'Connect to the internet to fetch live Citi Bike availability.'
+        : 'Citi Bike feed failed (' + problem + ').';
+      actions.push(h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: function () { refresh(true); } }, 'Try again'));
+    } else {
+      ico = ICONS.refresh;
+      icoTone = 'is-spin';
+      title = 'Loading stations…';
+      desc = 'Fetching live Citi Bike bike and dock counts.';
+    }
+  } else if (q.trim()) {
+    ico = ICONS.search;
+    title = 'No matching stations';
+    desc = 'No station matched "' + q.trim() + '". Try another street or avenue.';
+    actions.push(h('button', {
+      type: 'button',
+      class: 'btn btn-primary btn-sm',
+      onclick: function () { $('q').value = ''; render(); $('q').focus(); }
+    }, 'Clear search'));
+  } else if (locating) {
+    ico = ICONS.pin;
+    title = 'Finding your location…';
+    desc = 'Allow location access to map nearby stations, or search by name above.';
+    actions.push(h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: focusSearch }, 'Search stations'));
+  } else if (locState === 'denied') {
+    ico = ICONS.pinOff;
+    icoTone = 'is-warn';
+    title = 'Location access is off';
+    desc = 'Turn on location for Safari to see nearby docks, or search any station by name.';
+    actions.push(
+      h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: function () { $('loc-sheet').showModal(); } }, 'How to enable'),
+      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: focusSearch }, 'Search stations'));
+  } else if (locState === 'unsupported') {
+    ico = ICONS.pinOff;
+    icoTone = 'is-warn';
+    title = 'Location unavailable';
+    desc = 'This device does not support location. Search for a station by name above.';
+    actions.push(h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: focusSearch }, 'Search stations'));
+  } else {
+    ico = ICONS.pinOff;
+    icoTone = 'is-warn';
+    title = locState === 'timeout' ? 'Location timed out' : 'Location unavailable';
+    desc = 'Couldn\'t get your current position. Try again or search for a station by name.';
+    actions.push(
+      h('button', { type: 'button', class: 'btn btn-primary btn-sm', onclick: retryLocate }, 'Try again'),
+      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: focusSearch }, 'Search stations'));
+  }
+
+  el.replaceChildren(
+    h('div', { class: 'empty-ico' + (icoTone ? ' ' + icoTone : ''), 'aria-hidden': 'true' }, svg(ico)),
+    h('h2', null, title),
+    h('p', null, desc),
+    actions.length ? h('div', { class: 'empty-actions' }, actions) : null);
+  el.hidden = false;
+}
+
+function buildMetric(iconPaths, val, unit, label, cls) {
+  return h('span', { class: 'metric ' + cls, 'aria-label': val + ' ' + label },
+    svg(iconPaths),
+    h('span', { class: 'num metric-val' }, String(val)),
+    h('span', null, unit));
+}
+
+function renderStationRow(s, i, mapShown) {
+  var c = count(s);
+  var lv = level(c);
+  var isSel = mapShown && selectedId === s.id;
+  var badge = mapShown
+    ? h('span', { class: 'st-badge num ' + (s.off ? 'is-off' : 'lv-' + lv), 'aria-hidden': 'true' }, String(i + 1))
+    : h('span', { class: 'st-dot ' + (s.off ? 'is-off' : 'lv-' + lv), 'aria-hidden': 'true' });
+
+  var countsEl;
+  if (s.off) {
+    countsEl = h('span', { class: 'st-off' }, 'Out of service');
+  } else {
+    var bikesMode = mode === 'bikes';
+    var totalBikes = s.bikes + s.ebikes;
+    var bikeLv = level(totalBikes);
+    var classicCls = bikesMode ? (s.bikes > 0 ? 'is-focus lv-' + bikeLv : (totalBikes === 0 ? 'is-focus lv-0' : 'is-dim')) : 'is-dim';
+    var ebikeCls = bikesMode ? (s.ebikes > 0 ? 'is-focus lv-' + bikeLv : (totalBikes === 0 ? 'is-focus lv-0' : 'is-dim')) : 'is-dim';
+    var dockCls = !bikesMode ? 'is-focus lv-' + level(s.docks) : 'is-dim';
+
+    countsEl = h('div', { class: 'st-counts' },
+      buildMetric(ICONS.bike, s.bikes, 'classic', s.bikes === 1 ? 'classic bike' : 'classic bikes', classicCls),
+      buildMetric(ICONS.ebike, s.ebikes, 'e-bike', s.ebikes === 1 ? 'e-bike' : 'e-bikes', ebikeCls),
+      buildMetric(ICONS.dock, s.docks, s.docks === 1 ? 'dock' : 'docks', s.docks === 1 ? 'dock' : 'docks', dockCls));
+  }
+
+  var infoEl = h('span', { class: 'st-info' },
+    h('span', { class: 'st-top' },
+      h('span', { class: 'st-name' }, s.name),
+      s.dist != null ? h('span', { class: 'st-dist' }, fmtDist(s.dist)) : null),
+    countsEl);
+
+  var mainEl = mapShown
+    ? h('button', {
+        type: 'button',
+        class: 'station-main',
+        'aria-pressed': String(isSel),
+        'aria-label': 'Station ' + (i + 1) + ', ' + s.name + (s.dist != null ? ', ' + fmtDist(s.dist) : '') + ', tap to highlight on map',
+        onclick: function () {
+          selectedId = selectedId === s.id ? null : s.id;
+          render();
+        }
+      }, badge, infoEl)
+    : h('div', { class: 'station-main' }, badge, infoEl);
+
+  var mapsEl = h('a', {
+    class: 'maps-link',
+    href: mapsHref(s),
+    'aria-label': 'Open ' + s.name + ' in Maps'
+  }, svg(ICONS.maps), h('span', null, 'Maps'));
+
+  return h('div', { class: 'row station-row' + (isSel ? ' is-selected' : '') }, mainEl, mapsEl);
+}
+
+function renderMapFoot(rows) {
+  var foot = $('map-foot');
+  var idx = -1;
+  if (selectedId) {
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].id === selectedId) { idx = i; break; }
+    }
+  }
+  if (idx < 0) {
+    foot.replaceChildren(h('p', { class: 'map-hint' }, 'Tap a numbered dot to inspect · North up'));
+    return;
+  }
+  var s = rows[idx];
+  var lv = level(count(s));
+  var meta = (s.dist != null ? fmtDist(s.dist) + ' · ' : '') +
+    (s.off ? 'Out of service' : s.bikes + ' classic · ' + s.ebikes + ' e-bike · ' + s.docks + ' docks');
+  foot.replaceChildren(h('div', { class: 'map-sel' },
+    h('span', { class: 'st-badge num ' + (s.off ? 'is-off' : 'lv-' + lv), 'aria-hidden': 'true' }, String(idx + 1)),
+    h('div', { class: 'map-sel-body' },
+      h('span', { class: 'map-sel-name' }, s.name),
+      h('span', { class: 'map-sel-meta' }, meta)),
+    h('a', { class: 'btn btn-primary btn-sm', href: mapsHref(s), 'aria-label': 'Open ' + s.name + ' in Maps' }, 'Maps'),
+    h('button', {
+      type: 'button',
+      class: 'icon-btn',
+      'aria-label': 'Clear selected station',
+      onclick: function () { selectedId = null; render(); }
+    }, svg(ICONS.close))));
+}
+
 function render() {
-  var age = statusAt ? Math.round((Date.now() - statusAt) / 1000) : -1;
-  var bits = [];
-  if (problem) bits.push((age < 0 ? 'No data: ' : 'Refresh failed: ') + problem);
-  if (age >= 0) bits.push('Counts from ' + (age < 60 ? age + ' s' : Math.floor(age / 60) + ' min') + ' ago');
-  if (hereNote) bits.push(hereNote);
-  setStatus(bits.join(' · ') || 'Loading…', !!problem || age > 300);
+  var age = statusAt ? Math.max(0, Math.round((Date.now() - statusAt) / 1000)) : -1;
+  var bits = [], tone = '';
+
+  if (loading && age < 0) {
+    bits.push('Loading stations…');
+  } else if (problem) {
+    bits.push(age < 0 ? (problem === 'offline' ? 'Offline' : 'No station data') : 'Updated ' + fmtAge(age) + ' ago · Refresh failed');
+    tone = 'bad';
+  } else if (age >= 0) {
+    if (navigator.onLine === false) {
+      bits.push('Offline · Updated ' + fmtAge(age) + ' ago');
+      tone = 'warn';
+    } else {
+      bits.push((loading ? 'Updating · ' : '') + (age < 15 ? 'Updated just now' : 'Updated ' + fmtAge(age) + ' ago'));
+      if (age > 300) tone = 'warn';
+    }
+  }
+
+  if (locating && !here && !problem) bits.push('Locating…');
+  else if (locState === 'saved' || (here && locState !== 'ok' && locState !== 'idle')) bits.push('Last known place');
+  else if (!here && locState === 'denied') { bits.push('Location off'); if (!tone) tone = 'warn'; }
+  else if (!here && locState === 'timeout') { bits.push('Location timed out'); if (!tone) tone = 'warn'; }
+  else if (!here && locState === 'unavailable') { bits.push('Location unavailable'); if (!tone) tone = 'warn'; }
+  else if (!here && locState === 'unsupported') bits.push('No location');
+
+  setStatus(bits.join(' · ') || 'Loading…', tone);
+
+  var refBtn = $('refresh');
+  refBtn.disabled = loading;
+  refBtn.classList.toggle('is-loading', loading);
+  refBtn.setAttribute('aria-busy', String(loading));
 
   $('mbikes').setAttribute('aria-pressed', String(mode === 'bikes'));
   $('mdocks').setAttribute('aria-pressed', String(mode === 'docks'));
 
   var q = $('q').value;
-  var rows = q.trim() ? searchByName(stations, q, 15).map(function (s) {
-    if (here) s.dist = distM(here.lat, here.lon, s.lat, s.lon);
-    return s;
+  var hasQuery = !!q.trim();
+  $('clear-q').hidden = !q.length;
+
+  renderBanner(age, hasQuery);
+
+  var rows = hasQuery ? searchByName(stations, q, 15).map(function (s) {
+    var o = {}; for (var k in s) o[k] = s[k];
+    if (here) o.dist = distM(here.lat, here.lon, s.lat, s.lon);
+    return o;
   }) : (here ? nearest(stations, here.lat, here.lon, 12) : []);
 
-  drawMap(q.trim() || !here ? [] : rows);
+  var mapShown = !hasQuery && !!here && rows.length > 0;
+  if (selectedId && !rows.some(function (s) { return s.id === selectedId; })) selectedId = null;
 
-  $('list').replaceChildren.apply($('list'), rows.length ? rows.map(function (s, i) {
-    var c = count(s);
-    return h('a', { class: 'row', href: 'https://maps.apple.com/?daddr=' + s.lat + ',' + s.lon + '&dirflg=w', 'aria-label': s.name + ', directions' },
-      h('span', { class: 'n' }, String(i + 1)),
-      h('span', null, s.name, h('small', null,
-        (s.dist != null ? fmtDist(s.dist) + ' · ' : '') + (s.off ? 'out of service' : s.bikes + ' classic · ' + s.ebikes + ' electric · ' + s.docks + ' docks'))),
-      h('span', { class: 'count c' + level(c) }, String(c), h('small', null, mode === 'bikes' ? ' bikes' : ' docks')));
-  }) : [h('div', { class: 'none' }, !stations.length ? (problem ? 'No station data.' : 'Loading…') :
-      q.trim() ? 'No station with that name.' : 'No location yet. Search a station by name above.')]);
+  $('map-card').hidden = !mapShown;
+  $('map-title').textContent = mode === 'bikes' ? 'Nearby bikes' : 'Nearby docks';
+  drawMap(mapShown ? rows : []);
+  if (mapShown) renderMapFoot(rows);
+
+  if (rows.length) {
+    $('list-label').textContent = hasQuery
+      ? (rows.length === 1 ? '1 matching station' : rows.length + ' matching stations')
+      : 'Nearest stations';
+    $('list-label').hidden = false;
+    $('list').replaceChildren.apply($('list'), rows.map(function (s, i) { return renderStationRow(s, i, mapShown); }));
+    $('list').hidden = false;
+    $('empty').hidden = true;
+  } else {
+    $('list-label').hidden = true;
+    $('list').replaceChildren();
+    $('list').hidden = true;
+    renderEmpty(q);
+  }
 }
 
 function drawMap(rows) {
   var cv = $('map'), g = cv.getContext('2d'), W = cv.width, mid = W / 2;
   g.clearRect(0, 0, W, W);
-  $('map').style.display = rows.length ? 'block' : 'none';
+  mapDots = [];
   if (!rows.length) return;
+
+  var cSurface = tok('--surface');
+  var cSep = tok('--separator');
+  var cBg = tok('--bg');
+  var cText2 = tok('--text-2');
+  var cText3 = tok('--text-3');
+  var cAccent = tok('--accent');
+  var cAccentTint = tok('--accent-tint');
+  var cGood = tok('--good');
+  var cWarn = tok('--warn');
+  var cBad = tok('--bad');
+  var font = tok('--font') || '-apple-system, system-ui, sans-serif';
+  var fontRound = tok('--font-round') || 'ui-rounded, -apple-system, system-ui, sans-serif';
+  var levelColors = [cBad, cWarn, cGood];
+
   var far = Math.max(150, rows[rows.length - 1].dist);
-  var scale = (mid - 44) / far;                      // px per metre; farthest listed station sits near the edge
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.strokeStyle = '#2c2f36'; g.fillStyle = '#9aa0aa'; g.font = '22px -apple-system, system-ui, sans-serif'; g.lineWidth = 2;
+  var scale = (mid - 56) / far;   // px per metre; farthest listed station sits comfortably inside edge
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+
+  // Subtle compass crosshairs
+  g.strokeStyle = cSep;
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(mid, 46); g.lineTo(mid, W - 24);
+  g.moveTo(24, mid); g.lineTo(W - 24, mid);
+  g.stroke();
+
+  // Concentric distance rings
   var ring = far > 1200 ? 500 : far > 500 ? 250 : 100;
-  for (var r = ring; r * scale < mid; r += ring) {
-    g.beginPath(); g.arc(mid, mid, r * scale, 0, 7); g.stroke();
-    g.fillText(fmtDist(r), mid, mid - r * scale - 14);
+  g.font = '600 20px ' + font;
+  for (var r = ring; r * scale < mid - 20; r += ring) {
+    var rad = r * scale;
+    g.strokeStyle = cSep;
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(mid, mid, rad, 0, Math.PI * 2); g.stroke();
+    var lbl = fmtDist(r);
+    var lw = g.measureText(lbl).width + 14;
+    var ly = mid - rad;
+    if (ly >= 54) {
+      g.fillStyle = cSurface;
+      g.fillRect(mid - lw / 2, ly - 12, lw, 24);
+      g.fillStyle = cText2;
+      g.fillText(lbl, mid, ly);
+    }
   }
-  g.fillText('N', mid, 20);
-  g.fillStyle = '#60a5fa'; g.beginPath(); g.arc(mid, mid, 11, 0, 7); g.fill();      // you
-  rows.slice().reverse().forEach(function (s, j) {     // nearest drawn last, on top
-    var i = rows.length - 1 - j, o = offsetM(here.lat, here.lon, s.lat, s.lon);
-    var x = mid + o.x * scale, y = mid - o.y * scale;
-    g.fillStyle = COLORS[level(count(s))];
-    g.beginPath(); g.arc(x, y, 24, 0, 7); g.fill();
-    g.fillStyle = '#0e0f11'; g.font = 'bold 24px -apple-system, system-ui, sans-serif';
-    g.fillText(String(i + 1), x, y + 1);
+
+  // North label
+  g.fillStyle = cText2;
+  g.font = '700 22px ' + fontRound;
+  g.fillText('N', mid, 24);
+
+  // User location puck in --accent
+  g.fillStyle = cAccentTint;
+  g.beginPath(); g.arc(mid, mid, 26, 0, Math.PI * 2); g.fill();
+  g.fillStyle = cSurface;
+  g.beginPath(); g.arc(mid, mid, 14, 0, Math.PI * 2); g.fill();
+  g.fillStyle = cAccent;
+  g.beginPath(); g.arc(mid, mid, 10, 0, Math.PI * 2); g.fill();
+
+  // Precompute station coordinates (nearest first for hit-test priority)
+  var pts = rows.map(function (s, i) {
+    var o = offsetM(here.lat, here.lon, s.lat, s.lon);
+    return { s: s, i: i, x: mid + o.x * scale, y: mid - o.y * scale };
   });
+  mapDots = pts.map(function (p) { return { id: p.s.id, x: p.x, y: p.y }; });
+
+  function drawStation(p, isSel) {
+    var fill = p.s.off ? cText3 : levelColors[level(count(p.s))];
+    if (isSel) {
+      g.fillStyle = cAccentTint;
+      g.beginPath(); g.arc(p.x, p.y, 40, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = cAccent;
+      g.lineWidth = 5;
+      g.beginPath(); g.arc(p.x, p.y, 31, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = cSurface;
+    g.beginPath(); g.arc(p.x, p.y, 26, 0, Math.PI * 2); g.fill();
+    g.fillStyle = fill;
+    g.beginPath(); g.arc(p.x, p.y, 23, 0, Math.PI * 2); g.fill();
+    g.fillStyle = cBg;
+    g.font = '700 24px ' + fontRound;
+    g.fillText(String(p.i + 1), p.x, p.y + 1);
+  }
+
+  // Draw farthest to nearest so #1 sits on top; selected station drawn very last
+  var selPt = null;
+  for (var j = pts.length - 1; j >= 0; j--) {
+    if (pts[j].s.id === selectedId) selPt = pts[j];
+    else drawStation(pts[j], false);
+  }
+  if (selPt) drawStation(selPt, true);
 }
 
-$('refresh').onclick = refresh;
+$('map').addEventListener('click', function (e) {
+  if (!mapDots.length) return;
+  var rect = this.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  var sx = this.width / rect.width;
+  var sy = this.height / rect.height;
+  var cx = (e.clientX - rect.left) * sx;
+  var cy = (e.clientY - rect.top) * sy;
+  var maxD = Math.max(38, 26 * sx);
+  var hit = null, best = maxD;
+  mapDots.forEach(function (d) {
+    var dist = Math.hypot(cx - d.x, cy - d.y);
+    if (dist < best) { best = dist; hit = d; }
+  });
+  selectedId = hit ? (selectedId === hit.id ? null : hit.id) : null;
+  render();
+});
+
+$('refresh').onclick = function () { refresh(true); };
 $('q').addEventListener('input', render);
+$('clear-q').onclick = function () { $('q').value = ''; render(); $('q').focus(); };
 $('mbikes').onclick = function () { mode = 'bikes'; render(); };
 $('mdocks').onclick = function () { mode = 'docks'; render(); };
+$('loc-retry').onclick = function () { $('loc-sheet').close(); retryLocate(); };
+$('loc-close').onclick = function () { $('loc-sheet').close(); };
+wireSheet($('loc-sheet'));
+
+var darkMedia = matchMedia('(prefers-color-scheme: dark)');
+if (darkMedia.addEventListener) darkMedia.addEventListener('change', render);
+else if (darkMedia.addListener) darkMedia.addListener(render);
+
+window.addEventListener('offline', function () { render(); });
+window.addEventListener('online', function () { if (problem === 'offline' || Date.now() - fetchedAt > 60000) refresh(); });
+
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible' && Date.now() - fetchedAt > 60000) refresh();
 });

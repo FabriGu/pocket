@@ -43,6 +43,30 @@ test('every file sw.js precaches exists (one missing file breaks offline for all
   for (const f of list) if (f !== './') assert(existsSync(new URL(f, here)), `sw.js lists ${f}, which does not exist`);
 });
 
+test('one visual identity: the base style block is byte-identical in all six pages', () => {
+  const base = f => (read(f).match(/<style id="base">[\s\S]*?<\/style>/) || [])[0];
+  const ref = base('index.html');
+  assert(ref, 'index.html: no <style id="base"> block');
+  for (const a of APPS) {
+    const html = read(`${a}.html`);
+    assert(base(`${a}.html`) === ref, `${a}.html: base style block differs from index.html (see DESIGN.md)`);
+    assert(html.includes(`data-app="${a}"`), `${a}.html: no data-app="${a}" on <html>`);
+    assert(/prefers-color-scheme: ?dark/.test(html), `${a}.html: no dark theme-color`);
+    // Native dialogs look like a web page, and alert() blocks timers: use the sheet and toast.
+    assert(!/\b(alert|confirm|prompt)\(/.test(html.replace(/<script id="logic">[\s\S]*?<\/script>/, '')), `${a}.html: uses a native alert/confirm/prompt`);
+  }
+});
+
+test('launch screens: each app links a light and a dark image that exist', () => {
+  for (const a of APPS) {
+    const html = read(`${a}.html`);
+    for (const t of ['light', 'dark']) {
+      assert(html.includes(`href="icons/splash-${a}-${t}.png"`), `${a}.html: no ${t} launch screen link`);
+      assert(existsSync(new URL(`icons/splash-${a}-${t}.png`, here)), `icons/splash-${a}-${t}.png missing`);
+    }
+  }
+});
+
 // ---- gym --------------------------------------------------------------------
 test('gym: routine is the 4-day split from ROUTINE.md', () => {
   const g = logic('gym.html');

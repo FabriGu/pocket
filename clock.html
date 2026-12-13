@@ -1,43 +1,674 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="clock">
 <head>
 <meta charset="utf-8">
 <title>Chess clock</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Clock">
-<meta name="theme-color" content="#0e0f11">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C0C0E" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="icons/clock.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)" href="icons/splash-clock-light.png">
+<link rel="apple-touch-startup-image" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)" href="icons/splash-clock-dark.png">
+<style id="base">
+:root {
+  color-scheme: light dark;
+  --font: -apple-system, system-ui, sans-serif;
+  --font-round: ui-rounded, -apple-system, system-ui, sans-serif;
+
+  --bg: #FFFFFF;
+  --bg-grouped: #F2F2F7;
+  --surface: #FFFFFF;
+  --surface-raised: #E9E9EF;
+  --separator: rgba(20, 20, 23, 0.11);
+
+  --text: #141417;
+  --text-2: #585862;
+  --text-3: #6C6C75;
+
+  --accent: var(--text);
+  --on-accent: #FFFFFF;
+  --accent-tint: rgba(20, 20, 23, 0.08);
+
+  --good: #128347;
+  --warn: #AD5800;
+  --bad: #D92D20;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+
+  --fs-13: 13px;
+  --fs-15: 15px;
+  --fs-17: 17px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-34: 34px;
+
+  --shadow: 0 2px 10px rgba(20, 20, 23, 0.08), 0 1px 2px rgba(20, 20, 23, 0.05);
+  --dur: 180ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #FFFFFF; --accent-tint: rgba(255, 90, 60, 0.12); }
+:root[data-app="subway"] { --accent: #2F6BFF; --on-accent: #FFFFFF; --accent-tint: rgba(47, 107, 255, 0.12); }
+:root[data-app="tuner"]  { --accent: #12B76A; --on-accent: #FFFFFF; --accent-tint: rgba(18, 183, 106, 0.12); }
+:root[data-app="clock"]  { --accent: #7C5CFF; --on-accent: #FFFFFF; --accent-tint: rgba(124, 92, 255, 0.12); }
+:root[data-app="bikes"]  { --accent: #0A9BD6; --on-accent: #FFFFFF; --accent-tint: rgba(10, 155, 214, 0.12); }
+:root[data-app="index"]  { --accent: var(--text); --on-accent: var(--surface); --accent-tint: rgba(20, 20, 23, 0.08); }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0C0C0E;
+    --bg-grouped: #0C0C0E;
+    --surface: #1A1A1E;
+    --surface-raised: #26262C;
+    --separator: rgba(245, 245, 247, 0.12);
+
+    --text: #F5F5F7;
+    --text-2: #A0A0AB;
+    --text-3: #8C8C98;
+
+    --good: #34D399;
+    --warn: #FBBF24;
+    --bad: #FF5C54;
+
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  }
+
+  :root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #FFFFFF; --accent-tint: rgba(255, 90, 60, 0.18); }
+  :root[data-app="subway"] { --accent: #5286FF; --on-accent: #FFFFFF; --accent-tint: rgba(82, 134, 255, 0.18); }
+  :root[data-app="tuner"]  { --accent: #26CF7E; --on-accent: #052214; --accent-tint: rgba(38, 207, 126, 0.18); }
+  :root[data-app="clock"]  { --accent: #967DFF; --on-accent: #FFFFFF; --accent-tint: rgba(150, 125, 255, 0.18); }
+  :root[data-app="bikes"]  { --accent: #2CB5EC; --on-accent: #041D29; --accent-tint: rgba(44, 181, 236, 0.18); }
+  :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--bg); --accent-tint: rgba(245, 245, 247, 0.12); }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg-grouped);
+  color: var(--text);
+  font: var(--fs-17)/1.4 var(--font);
+  -webkit-tap-highlight-color: transparent;
+}
+button, input, select { font: inherit; color: inherit; }
+input, select { font-size: max(16px, 1em); }
+button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.ico { width: 20px; height: 20px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.page {
+  max-width: 540px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + var(--s-4))
+           max(var(--s-4), env(safe-area-inset-right))
+           calc(env(safe-area-inset-bottom) + var(--s-8))
+           max(var(--s-4), env(safe-area-inset-left));
+}
+.hdr { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-5); }
+.hdr-text { min-width: 0; }
+.title, .hdr h1 {
+  margin: 0;
+  font-family: var(--font-round);
+  font-size: var(--fs-34);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.sub { margin: var(--s-1) 0 0; font-size: var(--fs-15); color: var(--text-2); }
+.sec-label {
+  margin: var(--s-6) 0 var(--s-2);
+  padding: 0 var(--s-4);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.num { font-family: var(--font-round); font-variant-numeric: tabular-nums; }
+
+.card { background: var(--surface); border-radius: var(--r-md); padding: var(--s-4); }
+.group { background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s-3) var(--s-4);
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.group > .row + .row::before {
+  content: "";
+  position: absolute;
+  left: var(--s-4);
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--separator);
+  transform: scaleY(0.5);
+  transform-origin: top;
+}
+a.row, button.row {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color var(--dur) var(--ease);
+}
+a.row:active, button.row:active:not(:disabled) { background: var(--surface-raised); }
+.row:focus-visible { outline-offset: -2px; }
+.row-body { flex: 1; min-width: 0; }
+.row-title { display: block; font-size: var(--fs-17); font-weight: 600; line-height: 1.25; }
+.row-sub { display: block; margin-top: 2px; font-size: var(--fs-13); color: var(--text-2); line-height: 1.3; }
+.chev { color: var(--text-3); }
+
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--s-1);
+  padding: 3px;
+  background: var(--surface-raised);
+  border-radius: var(--r-md);
+}
+.seg button {
+  min-height: 44px;
+  padding: 0 var(--s-1);
+  border: 0;
+  border-radius: calc(var(--r-md) - 3px);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-15);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.seg button:active:not(:disabled) { transform: scale(0.97); }
+.seg button[aria-pressed="true"],
+.seg button[aria-selected="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--s-4);
+  border: 0;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-17);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.btn:active:not(:disabled) { transform: scale(0.97); opacity: 0.84; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-secondary { background: var(--surface-raised); color: var(--text); }
+.btn-destructive { background: var(--bad); color: #FFFFFF; }
+.btn-ghost { background: transparent; color: var(--accent); }
+.btn-sm { padding: 0 var(--s-3); font-size: var(--fs-15); }
+.btn-block { width: 100%; }
+
+.input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--fs-17);
+}
+.input::placeholder { color: var(--text-3); }
+
+.stepper {
+  display: flex;
+  align-items: stretch;
+  min-height: 46px;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.stepper-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.stepper-btn:active:not(:disabled) { background: var(--separator); transform: scale(0.92); }
+.stepper-btn:disabled { opacity: 0.35; pointer-events: none; }
+.stepper-btn:focus-visible { outline-offset: -2px; }
+.stepper-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0;
+}
+.stepper-field input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-round);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 1.15;
+  -moz-appearance: textfield;
+}
+.stepper-field input::-webkit-inner-spin-button,
+.stepper-field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper-field input:focus { outline: none; }
+.stepper:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.stepper-unit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.status { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-13); color: var(--text-2); min-height: 20px; }
+.status.is-good { color: var(--good); }
+.status.is-warn { color: var(--warn); }
+.status.is-bad { color: var(--bad); }
+
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 28%, transparent);
+  color: var(--text);
+  font-size: var(--fs-15);
+}
+.banner:empty { display: none; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + var(--s-4));
+  z-index: 50;
+  max-width: calc(100vw - var(--s-8));
+  padding: var(--s-3) var(--s-4);
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--fs-15);
+  font-weight: 500;
+  text-align: center;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.toast.is-open { opacity: 1; transform: translate(-50%, 0); }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-8) var(--s-5);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  text-align: center;
+}
+.empty-ico {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-tint);
+  color: var(--accent);
+  margin-bottom: var(--s-1);
+}
+.empty h2 { margin: 0; font-family: var(--font-round); font-size: var(--fs-20); font-weight: 700; }
+.empty p { margin: 0; max-width: 28ch; font-size: var(--fs-15); color: var(--text-2); }
+.empty .btn { margin-top: var(--s-2); }
+
+.sheet {
+  width: 100%;
+  max-width: 540px;
+  max-height: 85dvh;
+  margin: auto auto 0;
+  padding: var(--s-2) var(--s-4) calc(env(safe-area-inset-bottom) + var(--s-5));
+  border: 0;
+  border-top: 1px solid var(--separator);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+}
+.sheet::backdrop { background: rgba(0, 0, 0, 0.44); }
+.sheet[open] { animation: sheet-in var(--dur) var(--ease); }
+.sheet[open]::backdrop { animation: fade-in var(--dur) var(--ease); }
+.sheet-handle { width: 36px; height: 5px; margin: var(--s-1) auto var(--s-4); border-radius: 999px; background: var(--text-3); opacity: 0.35; }
+.sheet-title { margin: 0 0 var(--s-1); font-family: var(--font-round); font-size: var(--fs-20); font-weight: 700; }
+.sheet-sub { margin: 0 0 var(--s-4); font-size: var(--fs-15); color: var(--text-2); }
+.sheet-actions { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-4); }
+.sheet .group { background: var(--bg-grouped); }
+@media (prefers-color-scheme: dark) {
+  .sheet .group { background: var(--surface-raised); }
+}
+.sheet .group > button.row:active:not(:disabled) { background: var(--separator); }
+
+@keyframes sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; }
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+</style>
 <style>
-:root{color-scheme:dark;--bg:#0e0f11;--card:#1a1c20;--line:#2c2f36;--fg:#f2f3f5;--dim:#9aa0aa;--acc:#4ade80;--bad:#f87171}
-*{box-sizing:border-box}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);
-  font:16px/1.2 -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
-  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.side{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:8px;border-radius:18px;
-  background:var(--card);border:2px solid var(--line);color:var(--dim);touch-action:none;padding:0;font:inherit}
-.side .t{font-size:min(26vw,18vh);font-weight:700;font-variant-numeric:tabular-nums}
-.side.on{background:#14351f;border-color:var(--acc);color:var(--fg)}
-.side.flag{background:#3b1212;border-color:var(--bad);color:var(--fg)}
-#top{transform:rotate(180deg)}
-#bar{display:flex;justify-content:center;align-items:center;gap:8px;padding:0 8px}
-#bar button,#bar select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;touch-action:manipulation}
-#msg{color:var(--dim);font-size:13px;text-align:center}
-#msg:empty{display:none}
+html, body {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-grouped);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.side {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+  touch-action: none;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.side:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+
+/* #top is rotated 180deg for the opponent, so CSS bottom is visual top (under status bar)
+   and CSS top corners are visually the inner corners facing the center control bar. */
+#top {
+  transform: rotate(180deg);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  padding: var(--s-4)
+           max(var(--s-4), env(safe-area-inset-left))
+           calc(env(safe-area-inset-top) + var(--s-4))
+           max(var(--s-4), env(safe-area-inset-right));
+}
+#bottom {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  padding: var(--s-4)
+           max(var(--s-4), env(safe-area-inset-right))
+           calc(env(safe-area-inset-bottom) + var(--s-4))
+           max(var(--s-4), env(safe-area-inset-left));
+}
+
+.pad-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  max-width: 100%;
+  transition: transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.side:not(.is-locked):active .pad-inner { transform: scale(0.96); }
+
+.pad-slot {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pad-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+.pad-badge .ico { display: none; width: 14px; height: 14px; }
+.side.paused-turn .badge-ico-pause { display: block; }
+.side.flag .badge-ico-flag { display: block; }
+
+.side .t {
+  display: block;
+  font-size: min(22.5vw, 15vh, 92px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.side .t.is-long {
+  font-size: min(15.5vw, 13.5vh, 72px);
+}
+.side .m {
+  min-height: 22px;
+  font-size: var(--fs-15);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.side.wait { color: var(--text-2); }
+.side.wait .m { color: var(--text-2); }
+
+.side.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.side.on .m { color: var(--on-accent); font-weight: 600; }
+.side.on:focus-visible { outline-color: var(--on-accent); }
+
+.side.paused-turn {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--text);
+}
+.side.paused-turn .pad-badge {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.side.paused-wait {
+  color: var(--text-2);
+}
+.side.paused-wait .pad-inner { opacity: 0.72; }
+
+.side.flag {
+  background: var(--bad);
+  color: var(--on-accent);
+}
+.side.flag .m { color: var(--on-accent); font-weight: 600; }
+.side.flag .pad-badge {
+  background: color-mix(in srgb, var(--on-accent) 22%, transparent);
+  color: var(--on-accent);
+}
+.side.flag:focus-visible { outline-color: var(--on-accent); }
+.side.is-locked { cursor: default; }
+
+.mid {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-2)
+           max(var(--s-4), env(safe-area-inset-right))
+           var(--s-2)
+           max(var(--s-4), env(safe-area-inset-left));
+}
+#bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-3);
+}
+.bar-ico {
+  width: 52px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 999px;
+}
+#pause .ico-play { display: none; }
+#pause[aria-pressed="true"] .ico-pause { display: none; }
+#pause[aria-pressed="true"] .ico-play { display: block; }
+.bar-preset {
+  min-width: 112px;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border-radius: 999px;
+  font-size: var(--fs-15);
+}
+.bar-preset .ico { width: 18px; height: 18px; color: var(--text-2); }
+
+#msg {
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 30%, transparent);
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: 1.35;
+  text-align: center;
+}
+#msg:empty { display: none; }
+
+.sheet { overscroll-behavior: contain; }
+.preset-check { color: var(--accent); }
 </style>
 </head>
 <body>
-<button class="side" id="top" aria-label="Top player"><span class="t"></span><span class="m"></span></button>
-<div id="bar">
-  <button id="pause">Pause</button>
-  <select id="preset" aria-label="Time control"></select>
-  <button id="reset">Reset</button>
+<button type="button" class="side" id="top" aria-label="Top player" aria-pressed="false">
+  <span class="pad-inner">
+    <span class="pad-slot">
+      <span class="pad-badge" hidden>
+        <svg class="ico badge-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14"/><path d="M15 5v14"/></svg>
+        <svg class="ico badge-ico-flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18"/><path d="M5 4h11l-2 4.5L16 13H5"/></svg>
+        <span class="badge-text"></span>
+      </span>
+    </span>
+    <span class="t num"></span>
+    <span class="m"></span>
+  </span>
+</button>
+
+<div class="mid">
+  <div id="bar" role="toolbar" aria-label="Clock controls">
+    <button type="button" id="pause" class="btn btn-secondary bar-ico" aria-label="Pause" aria-pressed="false">
+      <svg class="ico ico-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>
+      <svg class="ico ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5v13l11-6.5z"/></svg>
+    </button>
+    <button type="button" id="preset" class="btn btn-secondary bar-preset" aria-label="Time control" aria-haspopup="dialog">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+      <span class="num" id="preset-label"></span>
+    </button>
+    <button type="button" id="reset" class="btn btn-secondary bar-ico" aria-label="Reset clock">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+  <div id="msg" role="status" aria-live="polite"></div>
 </div>
-<div id="msg"></div>
-<button class="side" id="bottom" aria-label="Bottom player"><span class="t"></span><span class="m"></span></button>
+
+<button type="button" class="side" id="bottom" aria-label="Bottom player" aria-pressed="false">
+  <span class="pad-inner">
+    <span class="pad-slot">
+      <span class="pad-badge" hidden>
+        <svg class="ico badge-ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14"/><path d="M15 5v14"/></svg>
+        <svg class="ico badge-ico-flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18"/><path d="M5 4h11l-2 4.5L16 13H5"/></svg>
+        <span class="badge-text"></span>
+      </span>
+    </span>
+    <span class="t num"></span>
+    <span class="m"></span>
+  </span>
+</button>
+
+<dialog id="preset-sheet" class="sheet" aria-labelledby="preset-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <h2 class="sheet-title" id="preset-title">Time control</h2>
+  <p class="sheet-sub" id="preset-sub">Minutes per side plus seconds added per move.</p>
+  <div id="preset-list" class="group"></div>
+  <div class="sheet-actions">
+    <button type="button" class="btn btn-secondary btn-block" id="preset-cancel">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="confirm-sheet" class="sheet" aria-labelledby="confirm-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <h2 class="sheet-title" id="confirm-title"></h2>
+  <p class="sheet-sub" id="confirm-sub"></p>
+  <div class="sheet-actions">
+    <button type="button" class="btn btn-destructive btn-block" id="confirm-ok"></button>
+    <button type="button" class="btn btn-secondary btn-block" id="confirm-cancel">Cancel</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script id="logic">
 // Pure logic, no DOM, no timers. test.mjs runs this block under Node.
@@ -81,17 +712,67 @@ function fmt(ms) {
 var $ = function (id) { return document.getElementById(id); };
 var sides = [$('top'), $('bottom')];
 var preset = 3, clock, paused = false, last = 0, lock = null, asking = false;
+var toastTimer = 0, pendingAction = null, autoPaused = false;
 
 try { var saved = localStorage.getItem(KEY), p = Number(saved); if (saved !== null && Number.isInteger(p) && p >= 0 && p < PRESETS.length) preset = p; } catch (e) { console.warn(e); }
 
-PRESETS.forEach(function (pr, i) {
-  var o = document.createElement('option');
-  o.value = i; o.textContent = pr[0] + ' + ' + pr[1];
-  $('preset').append(o);
-});
-$('preset').value = preset;
+function svg(paths, cls) {
+  var ns = 'http://www.w3.org/2000/svg';
+  var el = document.createElementNS(ns, 'svg');
+  el.setAttribute('class', cls ? 'ico ' + cls : 'ico');
+  el.setAttribute('viewBox', '0 0 24 24');
+  el.setAttribute('aria-hidden', 'true');
+  [].concat(paths).forEach(function (d) {
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    el.appendChild(p);
+  });
+  return el;
+}
 
+function h(tag, attrs) {
+  var e = document.createElement(tag);
+  for (var k in attrs || {}) {
+    if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'class') e.className = attrs[k];
+    else if (k === 'disabled') e.disabled = !!attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) {
+    if (c != null && c !== false) e.append(c);
+  });
+  return e;
+}
+
+function toast(msg) {
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('is-open');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('is-open'); }, 2400);
+}
+
+function presetLabel(pr) { return pr[0] + ' + ' + pr[1]; }
+
+function presetDetail(pr) {
+  var cat = pr[0] < 3 ? 'Bullet' : pr[0] <= 5 ? 'Blitz' : pr[0] <= 15 ? 'Rapid' : 'Classical';
+  return cat + ' · ' + pr[0] + ' min' + (pr[1] ? ', +' + pr[1] + 's / move' : '');
+}
+
+function inProgress() { return clock.turn >= 0 && clock.flag < 0; }
 function running() { return clock.turn >= 0 && clock.flag < 0 && !paused; }
+
+function pauseForSheet() {
+  if (!running()) return;
+  step();
+  paused = true;
+  draw();
+  wake();
+}
+
+function wireSheet(dlg) {
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+}
 
 // Keeps the screen on while a clock runs. Not every browser has it; the game still works.
 async function wake() {
@@ -112,19 +793,123 @@ async function wake() {
 }
 
 function draw() {
+  var live = inProgress();
   sides.forEach(function (el, i) {
-    el.querySelector('.t').textContent = fmt(clock.left[i]);
-    el.querySelector('.m').textContent = clock.flag === i ? 'Out of time' : clock.moves[i] ? clock.moves[i] + (clock.moves[i] === 1 ? ' move' : ' moves') : (clock.turn < 0 ? 'Tap to start the other clock' : '');
-    el.className = 'side' + (clock.flag === i ? ' flag' : clock.turn === i && !paused ? ' on' : '');
+    var tEl = el.querySelector('.t');
+    var mEl = el.querySelector('.m');
+    var badge = el.querySelector('.pad-badge');
+    var bText = el.querySelector('.badge-text');
+
+    var timeText = fmt(clock.left[i]);
+    tEl.textContent = timeText;
+    tEl.classList.toggle('is-long', timeText.length > 5);
+
+    var isFlag = clock.flag === i;
+    var isOn = clock.turn === i && !paused && clock.flag < 0;
+    var isPausedTurn = paused && clock.turn === i && clock.flag < 0;
+    var isPausedWait = paused && clock.turn !== i && live;
+    var isWait = !paused && clock.turn >= 0 && clock.turn !== i && clock.flag < 0;
+    var isLocked = paused || clock.flag >= 0 || (clock.turn >= 0 && clock.turn !== i);
+
+    var cls = 'side';
+    if (isFlag) cls += ' flag';
+    else if (isOn) cls += ' on';
+    else if (isPausedTurn) cls += ' paused-turn';
+    else if (isPausedWait) cls += ' paused-wait';
+    else if (isWait || clock.flag >= 0) cls += ' wait';
+    if (isLocked) cls += ' is-locked';
+    el.className = cls;
+    el.setAttribute('aria-pressed', String(isOn));
+
+    if (isFlag) {
+      badge.hidden = false;
+      bText.textContent = 'Out of time';
+      mEl.textContent = clock.moves[i] ? clock.moves[i] + (clock.moves[i] === 1 ? ' move' : ' moves') : '';
+    } else if (isPausedTurn) {
+      badge.hidden = false;
+      bText.textContent = 'Paused';
+      mEl.textContent = clock.moves[i] + (clock.moves[i] === 1 ? ' move' : ' moves');
+    } else {
+      badge.hidden = true;
+      bText.textContent = '';
+      if (clock.turn < 0) mEl.textContent = 'Tap to start the other clock';
+      else mEl.textContent = clock.moves[i] + (clock.moves[i] === 1 ? ' move' : ' moves');
+    }
   });
-  $('pause').textContent = paused ? 'Resume' : 'Pause';
-  $('pause').disabled = clock.turn < 0 || clock.flag >= 0;
+
+  var pauseBtn = $('pause');
+  pauseBtn.disabled = !live;
+  pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  pauseBtn.setAttribute('aria-pressed', String(paused));
+  pauseBtn.className = 'btn bar-ico ' + (paused && live ? 'btn-primary' : 'btn-secondary');
+
+  var resetBtn = $('reset');
+  resetBtn.disabled = clock.turn < 0;
+  resetBtn.className = 'btn bar-ico ' + (clock.flag >= 0 ? 'btn-primary' : 'btn-secondary');
+
+  $('preset-label').textContent = presetLabel(PRESETS[preset]);
+  $('preset').setAttribute('aria-label', 'Time control, ' + presetLabel(PRESETS[preset]));
 }
 
 function reset() {
   clock = newClock(PRESETS[preset][0], PRESETS[preset][1]);
   paused = false;
+  autoPaused = false;
   draw(); wake();
+}
+
+function applyPreset(idx) {
+  preset = idx;
+  var savedOk = true;
+  try { localStorage.setItem(KEY, String(preset)); } catch (e) { console.warn(e); savedOk = false; }
+  reset();
+  toast(savedOk ? 'Time control · ' + presetLabel(PRESETS[preset]) : 'Time control · ' + presetLabel(PRESETS[preset]) + ' (not saved)');
+}
+
+function openConfirm(title, sub, okLabel, onOk) {
+  pendingAction = onOk;
+  $('confirm-title').textContent = title;
+  $('confirm-sub').textContent = sub;
+  $('confirm-ok').textContent = okLabel;
+  $('confirm-sheet').showModal();
+}
+
+function openPresetSheet() {
+  pauseForSheet();
+  $('preset-sub').textContent = inProgress()
+    ? 'Clock paused. Picking a different time control starts a new game.'
+    : 'Minutes per side plus seconds added per move.';
+  var activeRow = null;
+  $('preset-list').replaceChildren.apply($('preset-list'), PRESETS.map(function (pr, idx) {
+    var active = idx === preset;
+    var row = h('button', {
+      type: 'button',
+      class: 'row',
+      'aria-pressed': String(active),
+      onclick: function () {
+        $('preset-sheet').close();
+        if (idx === preset) return;
+        if (inProgress()) {
+          openConfirm(
+            'Start new game?',
+            'Switching to ' + presetLabel(pr) + ' will reset the current clock.',
+            'Start ' + presetLabel(pr),
+            function () { applyPreset(idx); }
+          );
+          return;
+        }
+        applyPreset(idx);
+      }
+    },
+      h('span', { class: 'row-body' },
+        h('span', { class: 'row-title num' }, presetLabel(pr)),
+        h('span', { class: 'row-sub' }, presetDetail(pr))),
+      active ? svg('M5 13l4 4L19 7', 'preset-check') : null);
+    if (active) activeRow = row;
+    return row;
+  }));
+  $('preset-sheet').showModal();
+  if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
 }
 
 function step(at) {
@@ -144,24 +929,52 @@ sides.forEach(function (el, i) {
     clock = press(clock, i);
     draw(); wake();
   });
+  el.addEventListener('keydown', function (e) {
+    if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
+    e.preventDefault();
+    if (paused) return;
+    step();
+    clock = press(clock, i);
+    draw(); wake();
+  });
 });
 
-$('pause').onclick = function () { step(); paused = !paused; last = performance.now(); draw(); wake(); };
+$('pause').onclick = function () { step(); paused = !paused; autoPaused = false; last = performance.now(); draw(); wake(); };
 $('reset').onclick = function () {
-  if (clock.turn >= 0 && clock.flag < 0 && !confirm('Reset the clock?')) return;
+  if (inProgress()) {
+    pauseForSheet();
+    openConfirm(
+      'Reset the clock?',
+      'Both timers will return to ' + presetLabel(PRESETS[preset]) + ' and the current game will end.',
+      'Reset clock',
+      function () { reset(); toast('Clock reset'); }
+    );
+    return;
+  }
   reset();
+  toast('Clock reset');
 };
-$('preset').onchange = function () {
-  if (clock.turn >= 0 && clock.flag < 0 && !confirm('Start a new game with this time control?')) { this.value = preset; return; }
-  preset = Number(this.value);
-  try { localStorage.setItem(KEY, String(preset)); } catch (e) { console.warn(e); }
-  reset();
+$('preset').onclick = openPresetSheet;
+$('preset-cancel').onclick = function () { $('preset-sheet').close(); };
+$('confirm-cancel').onclick = function () { $('confirm-sheet').close(); pendingAction = null; };
+$('confirm-ok').onclick = function () {
+  var fn = pendingAction;
+  pendingAction = null;
+  $('confirm-sheet').close();
+  if (fn) fn();
 };
+
+wireSheet($('preset-sheet'));
+wireSheet($('confirm-sheet'));
+$('confirm-sheet').addEventListener('close', function () { pendingAction = null; });
 
 // A locked phone or a switched app pauses the game instead of silently eating someone's time.
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState !== 'visible') { step(); if (running()) paused = true; }
-  else last = performance.now();
+  if (document.visibilityState !== 'visible') { step(); if (running()) { paused = true; autoPaused = true; } }
+  else {
+    last = performance.now();
+    if (autoPaused) { autoPaused = false; if (paused) toast('Paused while away'); }
+  }
   draw(); wake();
 });
 
