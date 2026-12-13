@@ -67,6 +67,7 @@
 :root[data-app="clock"]  { --accent: #7C5CFF; --on-accent: #FFFFFF; --accent-tint: rgba(124, 92, 255, 0.12); }
 :root[data-app="bikes"]  { --accent: #0A9BD6; --on-accent: #FFFFFF; --accent-tint: rgba(10, 155, 214, 0.12); }
 :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--surface); --accent-tint: rgba(20, 20, 23, 0.08); }
+:root[data-app="outbox"] { --accent: #D6336C; --on-accent: #FFFFFF; --accent-tint: rgba(214, 51, 108, 0.12); }
 
 @media (prefers-color-scheme: dark) {
   :root {
@@ -93,6 +94,7 @@
   :root[data-app="clock"]  { --accent: #967DFF; --on-accent: #FFFFFF; --accent-tint: rgba(150, 125, 255, 0.18); }
   :root[data-app="bikes"]  { --accent: #2CB5EC; --on-accent: #041D29; --accent-tint: rgba(44, 181, 236, 0.18); }
   :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--bg); --accent-tint: rgba(245, 245, 247, 0.12); }
+  :root[data-app="outbox"] { --accent: #FF6B9D; --on-accent: #2A0614; --accent-tint: rgba(255, 107, 157, 0.18); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -1362,25 +1364,6 @@ function drawMap(rows) {
   g.moveTo(24, mid); g.lineTo(W - 24, mid);
   g.stroke();
 
-  // Concentric distance rings
-  var ring = far > 1200 ? 500 : far > 500 ? 250 : 100;
-  g.font = '600 20px ' + font;
-  for (var r = ring; r * scale < mid - 20; r += ring) {
-    var rad = r * scale;
-    g.strokeStyle = cSep;
-    g.lineWidth = 1.5;
-    g.beginPath(); g.arc(mid, mid, rad, 0, Math.PI * 2); g.stroke();
-    var lbl = fmtDist(r);
-    var lw = g.measureText(lbl).width + 14;
-    var ly = mid - rad;
-    if (ly >= 54) {
-      g.fillStyle = cSurface;
-      g.fillRect(mid - lw / 2, ly - 12, lw, 24);
-      g.fillStyle = cText2;
-      g.fillText(lbl, mid, ly);
-    }
-  }
-
   // North label
   g.fillStyle = cText2;
   g.font = '700 22px ' + fontRound;
@@ -1400,6 +1383,29 @@ function drawMap(rows) {
     return { s: s, i: i, x: mid + o.x * scale, y: mid - o.y * scale };
   });
   mapDots = pts.map(function (p) { return { id: p.s.id, x: p.x, y: p.y }; });
+
+  // Concentric distance rings
+  var ring = far > 1200 ? 500 : far > 500 ? 250 : 100;
+  g.font = '600 20px ' + font;
+  for (var r = ring; r * scale < mid - 20; r += ring) {
+    var rad = r * scale;
+    g.strokeStyle = cSep;
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(mid, mid, rad, 0, Math.PI * 2); g.stroke();
+    var lbl = fmtDist(r);
+    var lw = g.measureText(lbl).width + 14;
+    // Label on top of the ring, else below it; skip it if a station dot sits there.
+    var ly = [mid - rad, mid + rad].filter(function (y) {
+      return y >= 54 && y <= W - 30 && !pts.some(function (p) { return Math.abs(p.x - mid) < lw / 2 + 26 && Math.abs(p.y - y) < 38; });
+    })[0];
+    if (ly !== undefined) {
+      g.fillStyle = cSurface;
+      g.fillRect(mid - lw / 2, ly - 12, lw, 24);
+      g.fillStyle = cText2;
+      g.fillText(lbl, mid, ly);
+    }
+  }
+
 
   function drawStation(p, isSel) {
     var fill = p.s.off ? cText3 : levelColors[level(count(p.s))];

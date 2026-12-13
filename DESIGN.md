@@ -26,6 +26,7 @@ Quiet, friendly iOS utility apps: crisp flat surfaces on a soft grouped canvas, 
 - `clock`: `#7C5CFF` (light) / `#967DFF` (dark)
 - `bikes`: `#0A9BD6` (light) / `#2CB5EC` (dark, `--on-accent: #041D29`)
 - `index`: `var(--text)`
+- `outbox`: `#D6336C` (light) / `#FF6B9D` (dark, `--on-accent: #2A0614`) — used by the separate Outbox app
 
 ## Components (class names in `<style id="base">`)
 - **Shell & header**: `.page` (540px centered, 4-edge safe-area padding), `.hdr`, `.hdr-text`, `.title` / `.hdr h1` (34px rounded bold), `.sub`, `.sec-label`, `.num` (rounded tabular numerals), `svg.ico` (20px stroke-2 round-cap icon).

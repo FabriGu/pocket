@@ -67,6 +67,7 @@
 :root[data-app="clock"]  { --accent: #7C5CFF; --on-accent: #FFFFFF; --accent-tint: rgba(124, 92, 255, 0.12); }
 :root[data-app="bikes"]  { --accent: #0A9BD6; --on-accent: #FFFFFF; --accent-tint: rgba(10, 155, 214, 0.12); }
 :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--surface); --accent-tint: rgba(20, 20, 23, 0.08); }
+:root[data-app="outbox"] { --accent: #D6336C; --on-accent: #FFFFFF; --accent-tint: rgba(214, 51, 108, 0.12); }
 
 @media (prefers-color-scheme: dark) {
   :root {
@@ -93,6 +94,7 @@
   :root[data-app="clock"]  { --accent: #967DFF; --on-accent: #FFFFFF; --accent-tint: rgba(150, 125, 255, 0.18); }
   :root[data-app="bikes"]  { --accent: #2CB5EC; --on-accent: #041D29; --accent-tint: rgba(44, 181, 236, 0.18); }
   :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--bg); --accent-tint: rgba(245, 245, 247, 0.12); }
+  :root[data-app="outbox"] { --accent: #FF6B9D; --on-accent: #2A0614; --accent-tint: rgba(255, 107, 157, 0.18); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -486,7 +488,16 @@ body {
   color: var(--text);
   transition: color var(--dur) var(--ease);
 }
-#note.is-idle { color: var(--text-3); }
+/* Idle: the app glyph in a tinted disc instead of a big grey dash (read as a loading skeleton). */
+#note.is-idle { color: transparent; position: relative; }
+#note.is-idle::before, #note.is-idle::after { content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+#note.is-idle::before { width: 96px; height: 96px; margin: -48px 0 0 -48px; background: var(--accent-tint); }
+#note.is-idle::after {
+  width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 0; background: var(--accent);
+  /* lucide audio-waveform (ISC, see THIRD-PARTY.md) */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 #note.ok { color: var(--good); }
 .note-oct {
   font-size: 0.42em;
