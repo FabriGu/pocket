@@ -29,6 +29,7 @@
   --good: #128347;
   --warn: #AD5800;
   --bad: #D92D20;
+  --on-bad: #FFFFFF;
 
   --r-sm: 10px;
   --r-md: 16px;
@@ -54,11 +55,11 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #FFFFFF; --accent-tint: rgba(255, 90, 60, 0.12); }
+:root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #2A0A04; --accent-tint: rgba(255, 90, 60, 0.12); }
 :root[data-app="subway"] { --accent: #2F6BFF; --on-accent: #FFFFFF; --accent-tint: rgba(47, 107, 255, 0.12); }
-:root[data-app="tuner"]  { --accent: #12B76A; --on-accent: #FFFFFF; --accent-tint: rgba(18, 183, 106, 0.12); }
+:root[data-app="tuner"]  { --accent: #12B76A; --on-accent: #052214; --accent-tint: rgba(18, 183, 106, 0.12); }
 :root[data-app="clock"]  { --accent: #7C5CFF; --on-accent: #FFFFFF; --accent-tint: rgba(124, 92, 255, 0.12); }
-:root[data-app="bikes"]  { --accent: #0A9BD6; --on-accent: #FFFFFF; --accent-tint: rgba(10, 155, 214, 0.12); }
+:root[data-app="bikes"]  { --accent: #0A9BD6; --on-accent: #041D29; --accent-tint: rgba(10, 155, 214, 0.12); }
 :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--surface); --accent-tint: rgba(20, 20, 23, 0.08); }
 :root[data-app="outbox"] { --accent: #D6336C; --on-accent: #FFFFFF; --accent-tint: rgba(214, 51, 108, 0.12); }
 
@@ -77,14 +78,15 @@
     --good: #34D399;
     --warn: #FBBF24;
     --bad: #FF5C54;
+    --on-bad: #2A0605;
 
     --shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   }
 
-  :root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #FFFFFF; --accent-tint: rgba(255, 90, 60, 0.18); }
-  :root[data-app="subway"] { --accent: #5286FF; --on-accent: #FFFFFF; --accent-tint: rgba(82, 134, 255, 0.18); }
+  :root[data-app="gym"]    { --accent: #FF5A3C; --on-accent: #2A0A04; --accent-tint: rgba(255, 90, 60, 0.18); }
+  :root[data-app="subway"] { --accent: #5286FF; --on-accent: #04122E; --accent-tint: rgba(82, 134, 255, 0.18); }
   :root[data-app="tuner"]  { --accent: #26CF7E; --on-accent: #052214; --accent-tint: rgba(38, 207, 126, 0.18); }
-  :root[data-app="clock"]  { --accent: #967DFF; --on-accent: #FFFFFF; --accent-tint: rgba(150, 125, 255, 0.18); }
+  :root[data-app="clock"]  { --accent: #967DFF; --on-accent: #14093A; --accent-tint: rgba(150, 125, 255, 0.18); }
   :root[data-app="bikes"]  { --accent: #2CB5EC; --on-accent: #041D29; --accent-tint: rgba(44, 181, 236, 0.18); }
   :root[data-app="index"]  { --accent: var(--text); --on-accent: var(--bg); --accent-tint: rgba(245, 245, 247, 0.12); }
   :root[data-app="outbox"] { --accent: #FF6B9D; --on-accent: #2A0614; --accent-tint: rgba(255, 107, 157, 0.18); }
@@ -232,7 +234,7 @@ a.row:active, button.row:active:not(:disabled) { background: var(--surface-raise
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
 .btn-primary { background: var(--accent); color: var(--on-accent); }
 .btn-secondary { background: var(--surface-raised); color: var(--text); }
-.btn-destructive { background: var(--bad); color: #FFFFFF; }
+.btn-destructive { background: var(--bad); color: var(--on-bad); }
 .btn-ghost { background: transparent; color: var(--accent); }
 .btn-sm { padding: 0 var(--s-3); font-size: var(--fs-15); }
 .btn-block { width: 100%; }

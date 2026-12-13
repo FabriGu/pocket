@@ -1,7 +1,7 @@
 // Offline shell for every pocket app. Same-origin files only; the live feeds
 // (MTA, Citi Bike) are other origins and always go to the network.
 // Bump CACHE when a file is added or removed from FILES.
-const CACHE = 'pocket-v1';
+const CACHE = 'pocket-v2';
 const FILES = [
   './', 'index.html', 'gym.html', 'subway.html', 'tuner.html', 'clock.html', 'bikes.html',
   'icons/gym.png', 'icons/subway.png', 'icons/tuner.png', 'icons/clock.png', 'icons/bikes.png',
