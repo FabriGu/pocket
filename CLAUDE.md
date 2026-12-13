@@ -2,7 +2,7 @@
 
 Single-file home-screen web apps that replace commercial apps on Fabrizio's iPhone: gym log, subway arrivals, guitar tuner, chess clock, Citi Bike stations.
 
-**Status:** active. Built, tested and reviewed locally 2026-12-09. Not pushed, not on GitHub Pages, not yet on the phone. Current step: see `PROGRESS.md`.
+**Status:** active. Live at https://fabrigu.github.io/pocket/ (public repo FabriGu/pocket, Pages from `main` root). Redesigned 2026-12-13 (see `DESIGN.md`). Not yet installed on the phone. Current step: see `PROGRESS.md`.
 
 ## Run and verify
 
@@ -38,11 +38,13 @@ No package manager, no lockfile, no build. What is in the repo is what gets serv
 - Needs a current iPhone (iOS 16.4 or later): the code uses `AbortSignal.timeout` and `replaceChildren` without fallbacks.
 - The gym log shows today's sets of an exercise on every day tab that contains it (Leg press and Romanian deadlift are in both Lower days). That is intended: history is per exercise.
 - Subway does not read `schedule_relationship`, so a trip the feed marks cancelled would still be listed. Not seen in the MTA feed so far.
-- Icons were made once by screenshotting an emoji on a 180×180 coloured page. There is no generator script.
+- Visual identity: one `<style id="base">` block, byte-identical in all six pages (test-enforced). Change it in all six at once; tokens and per-app accents are in `DESIGN.md`. The Outbox app (separate repo) uses the same block with `data-app="outbox"`.
+- Icons and launch screens are rendered from `icons/art.html` (Lucide glyphs, ISC, see `THIRD-PARTY.md`).
+- Screenshot check: python Playwright (`/opt/homebrew/bin/playwright`, WebKit) at 390x844, light and dark. Keep scripts and shots in the session scratchpad, not the repo.
 
 ## Ask me first
 
-- Creating the GitHub remote, pushing, or turning on Pages. Public or private is Fabrizio's call.
+- Pushing `main` (it deploys to Pages). Approved for the 2026-12-13 redesign; ask again for later pushes.
 - Anything that costs money or needs a key or an account.
 - Changing a storage key or the shape of stored data (it would strand the log on the phone).
 - Adding a dependency, a CDN link, a build step, a server, or a second file for an app.
@@ -66,3 +68,4 @@ Add a rule each time something goes wrong. Each one names what happened.
 10. **A service worker shares its cache storage with every project on the same origin.** The first `activate` deleted every cache that was not ours, which on `fabrigu.github.io` would hit other projects. Only delete caches that start with `pocket-`.
 11. **Take the deepest dip, not the first.** Plain YIN read a low E as the E an octave up when the second harmonic was 5x the fundamental, which is what a phone mic does near 82 Hz. `detectPitch` now takes the first dip within `YIN_TOLERANCE` of the deepest one; the test includes that tone shape.
 12. **Every write re-reads storage first** (`commit` in `gym.html`). Saving a startup snapshot let a second open copy of the page erase sets logged in the first. Never write `state` back wholesale.
+13. **White on a bright accent fails contrast.** White on the gym orange, tuner green, bikes cyan and every dark-mode accent measured 2.6-3.4:1. Each accent now has its own `--on-accent` (dark ink where white fails), and destructive buttons use `--on-bad`. Check any new accent with a contrast calc before shipping.
