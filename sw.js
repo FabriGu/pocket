@@ -1,7 +1,7 @@
 // Offline shell for every pocket app. Same-origin files only; the live feeds
 // (MTA, Citi Bike) are other origins and always go to the network.
 // Bump CACHE when a file is added or removed from FILES.
-const CACHE = 'pocket-v2';
+const CACHE = 'pocket-v3';
 const FILES = [
   './', 'index.html', 'gym.html', 'subway.html', 'tuner.html', 'clock.html', 'bikes.html',
   'icons/gym.png', 'icons/subway.png', 'icons/tuner.png', 'icons/clock.png', 'icons/bikes.png',
@@ -14,7 +14,7 @@ const FILES = [
 
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', e => {
@@ -28,11 +28,12 @@ self.addEventListener('activate', e => {
 
 // Stale-while-revalidate: answer from cache at once, refresh the cache in the
 // background. An update therefore shows on the second open, not the first.
+// no-cache/reload: GitHub Pages sends max-age=600, so a plain fetch could refresh from a stale HTTP cache.
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const key = url.origin + url.pathname;   // one entry per file, whatever the query string
-  const fresh = caches.open(CACHE).then(cache => fetch(e.request).then(async r => {
+  const fresh = caches.open(CACHE).then(cache => fetch(e.request, { cache: 'no-cache' }).then(async r => {
     if (r.ok) await cache.put(key, r.clone()).catch(err => console.warn('cache not updated:', err));
     return r;
   }));

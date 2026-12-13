@@ -1108,6 +1108,8 @@ document.addEventListener('visibilitychange', function () {
 load();
 day = nextDay(state.log, ymd(new Date()));
 render();
+// Ask Safari not to evict the log under storage pressure (no prompt; may be refused).
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function (e) { console.warn('persist refused:', e); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('offline cache off:', e); });
 </script>
 </body>
