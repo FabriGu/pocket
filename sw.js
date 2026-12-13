@@ -5,6 +5,11 @@ const CACHE = 'pocket-v2';
 const FILES = [
   './', 'index.html', 'gym.html', 'subway.html', 'tuner.html', 'clock.html', 'bikes.html',
   'icons/gym.png', 'icons/subway.png', 'icons/tuner.png', 'icons/clock.png', 'icons/bikes.png',
+  'icons/splash-gym-light.png', 'icons/splash-gym-dark.png',
+  'icons/splash-subway-light.png', 'icons/splash-subway-dark.png',
+  'icons/splash-tuner-light.png', 'icons/splash-tuner-dark.png',
+  'icons/splash-clock-light.png', 'icons/splash-clock-dark.png',
+  'icons/splash-bikes-light.png', 'icons/splash-bikes-dark.png',
 ];
 
 self.addEventListener('install', e => {

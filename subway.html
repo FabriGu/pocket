@@ -1430,10 +1430,11 @@ function loadPins() {
     var raw = localStorage.getItem(KEY);
     pins = raw ? cleanPins(JSON.parse(raw).pins, STATIONS) : [];
     pinError = '';
+    return true;
   } catch (e) {
-    pins = [];
     console.warn('pins not readable:', e);
     pinError = 'Saved stations could not be read (' + e.message + ').';
+    return false;
   }
 }
 
@@ -1533,9 +1534,14 @@ function openStationSheet(id) {
 }
 
 function movePin(id, delta) {
+  if (!loadPins()) { render(); return; }
   var i = pins.indexOf(id);
   var j = i + delta;
-  if (i < 0 || j < 0 || j >= pins.length) return;
+  if (i < 0 || j < 0 || j >= pins.length) {
+    render();
+    if (i < 0) $('station-sheet').close(); else renderSheet();
+    return;
+  }
   pins.splice(i, 1);
   pins.splice(j, 0, id);
   savePins();
@@ -1545,6 +1551,7 @@ function movePin(id, delta) {
 }
 
 function unpinStation(id) {
+  if (!loadPins()) { render(); return; }
   var st = BY_ID[id];
   pins = pins.filter(function (p) { return p !== id; });
   savePins();
@@ -1554,8 +1561,10 @@ function unpinStation(id) {
 }
 
 function pinStation(s) {
+  if (!loadPins()) { render(); return; }
   if (pins.indexOf(s.id) >= 0) {
     clearSearch();
+    render();
     var card = document.querySelector('[data-station-id="' + s.id + '"]');
     if (card) card.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
     toast(s.name + ' is already pinned');
@@ -1613,10 +1622,14 @@ function render() {
 
   setBanner(pinError);
 
+  var main = $('main');
   $('empty-state').hidden = pins.length > 0;
-  $('main').hidden = pins.length === 0;
+  main.hidden = pins.length === 0;
+  Array.from(main.children).forEach(function (card) {
+    if (pins.indexOf(card.dataset.stationId) < 0) card.remove();
+  });
 
-  $('main').replaceChildren.apply($('main'), pins.map(function (id) {
+  pins.forEach(function (id, i) {
     var st = BY_ID[id];
     var live = [], warn = [], waiting = false, hasErr = false;
     st.feeds.forEach(function (f) {
@@ -1669,7 +1682,8 @@ function render() {
     };
 
     var noLiveAtAll = !live.length && hasErr;
-    return h('section', { class: 'card st-card', 'data-station-id': id },
+    var card = main.querySelector('[data-station-id="' + id + '"]');
+    if (!card) card = h('section', { class: 'card st-card', 'data-station-id': id },
       h('div', { class: 'st-head' },
         h('div', { class: 'st-head-main' },
           h('h2', { class: 'st-name' }, st.name),
@@ -1682,16 +1696,19 @@ function render() {
           'aria-label': 'Manage ' + st.name,
           'aria-haspopup': 'dialog',
           onclick: function () { openStationSheet(id); }
-        }, svg(['M5 12h.01', 'M12 12h.01', 'M19 12h.01']))),
-      dirBlock(st.north, arr.N),
-      dirBlock(st.south, arr.S),
-      uniqueWarns.length ? h('div', { class: 'st-warns' + (noLiveAtAll ? ' is-bad' : '') },
+        }, svg(['M5 12h.01', 'M12 12h.01', 'M19 12h.01']))));
+    while (card.children.length > 1) card.lastElementChild.remove();
+    card.append(dirBlock(st.north, arr.N), dirBlock(st.south, arr.S));
+    if (uniqueWarns.length) {
+      card.append(h('div', { class: 'st-warns' + (noLiveAtAll ? ' is-bad' : '') },
         uniqueWarns.map(function (w) {
           return h('div', { class: 'status ' + (noLiveAtAll ? 'is-bad' : 'is-warn') },
             svg(['M12 9v4', 'M12 17h.01', 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z']),
             h('span', null, w));
-        })) : null);
-  }));
+        })));
+    }
+    if (card !== main.children[i]) main.insertBefore(card, main.children[i] || null);
+  });
 }
 
 function renderSearch() {
@@ -1704,7 +1721,7 @@ function renderSearch() {
     return;
   }
 
-  var found = searchStations(STATIONS, q, 12);
+  var found = searchStations(STATIONS, q);
   if (!found.length) {
     $('results-label').textContent = 'No matches';
     $('results').replaceChildren(
@@ -1714,8 +1731,9 @@ function renderSearch() {
     return;
   }
 
-  $('results-label').textContent = found.length === 1 ? '1 station' : found.length + ' stations';
-  $('results').replaceChildren.apply($('results'), found.map(function (s) {
+  $('results-label').textContent = found.length > 12 ? 'Showing 12 of ' + found.length + ' stations'
+    : found.length === 1 ? '1 station' : found.length + ' stations';
+  $('results').replaceChildren.apply($('results'), found.slice(0, 12).map(function (s) {
     var isPinned = pins.indexOf(s.id) >= 0;
     return h('button', {
       type: 'button',

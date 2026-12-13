@@ -860,7 +860,7 @@ function show(hz) {
     hint.textContent = analyser ? 'Pluck a string' : (pending ? 'Waiting for microphone…' : 'Tap Start and pluck a string');
     $('hz').textContent = '';
     note.className = 'num is-idle';
-    if (!analyser) setNote('–');
+    setNote('–');
     setDetected(-1);
     return;
   }

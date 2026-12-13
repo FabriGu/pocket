@@ -1166,8 +1166,8 @@ function renderEmpty(q) {
   el.replaceChildren(
     h('div', { class: 'empty-ico' + (icoTone ? ' ' + icoTone : ''), 'aria-hidden': 'true' }, svg(ico)),
     h('h2', null, title),
-    h('p', null, desc),
-    actions.length ? h('div', { class: 'empty-actions' }, actions) : null);
+    h('p', null, desc));
+  if (actions.length) el.append(h('div', { class: 'empty-actions' }, actions));
   el.hidden = false;
 }
 
@@ -1303,7 +1303,8 @@ function render() {
 
   renderBanner(age, hasQuery);
 
-  var rows = hasQuery ? searchByName(stations, q, 15).map(function (s) {
+  var matches = hasQuery ? searchByName(stations, q) : [];
+  var rows = hasQuery ? matches.slice(0, 15).map(function (s) {
     var o = {}; for (var k in s) o[k] = s[k];
     if (here) o.dist = distM(here.lat, here.lon, s.lat, s.lon);
     return o;
@@ -1319,7 +1320,8 @@ function render() {
 
   if (rows.length) {
     $('list-label').textContent = hasQuery
-      ? (rows.length === 1 ? '1 matching station' : rows.length + ' matching stations')
+      ? (matches.length > 15 ? 'Showing 15 of ' + matches.length + ' matching stations'
+        : matches.length === 1 ? '1 matching station' : matches.length + ' matching stations')
       : 'Nearest stations';
     $('list-label').hidden = false;
     $('list').replaceChildren.apply($('list'), rows.map(function (s, i) { return renderStationRow(s, i, mapShown); }));

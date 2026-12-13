@@ -716,7 +716,7 @@ function fmt(ms) {
 var $ = function (id) { return document.getElementById(id); };
 var sides = [$('top'), $('bottom')];
 var preset = 3, clock, paused = false, last = 0, lock = null, asking = false;
-var toastTimer = 0, pendingAction = null, autoPaused = false;
+var toastTimer = 0, pendingAction = null, autoPaused = false, pausedForSheet = false;
 
 try { var saved = localStorage.getItem(KEY), p = Number(saved); if (saved !== null && Number.isInteger(p) && p >= 0 && p < PRESETS.length) preset = p; } catch (e) { console.warn(e); }
 
@@ -769,13 +769,25 @@ function running() { return clock.turn >= 0 && clock.flag < 0 && !paused; }
 function pauseForSheet() {
   if (!running()) return;
   step();
-  paused = true;
+  if (!running()) return;
+  pausedForSheet = paused = true;
+  draw();
+  wake();
+}
+
+function resumeFromSheet() {
+  if (!pausedForSheet || $('preset-sheet').open || $('confirm-sheet').open) return;
+  pausedForSheet = false;
+  if (document.visibilityState !== 'visible') { autoPaused = true; return; }
+  last = performance.now();
+  paused = false;
   draw();
   wake();
 }
 
 function wireSheet(dlg) {
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', resumeFromSheet);
 }
 
 // Keeps the screen on while a clock runs. Not every browser has it; the game still works.
@@ -859,6 +871,7 @@ function reset() {
   clock = newClock(PRESETS[preset][0], PRESETS[preset][1]);
   paused = false;
   autoPaused = false;
+  pausedForSheet = false;
   draw(); wake();
 }
 

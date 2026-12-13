@@ -530,6 +530,11 @@ body::before {
   margin-top: var(--s-3);
 }
 .ex-x { color: var(--text-3); font-weight: 600; user-select: none; }
+.stepper-field { min-width: 44px; min-height: 44px; }
+@media (max-width: 360px) {
+  .ex-entry { grid-template-columns: 1fr; }
+  .ex-x { display: none; }
+}
 .ex-log { margin-top: var(--s-3); }
 
 .hist-box summary { list-style: none; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; transition: background-color var(--dur) var(--ease); }
@@ -559,7 +564,7 @@ body::before {
   color: var(--text-2);
   line-height: 1.5;
 }
-.hist-sets { color: var(--text); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.hist-sets { min-width: 0; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 
 .foot-note { margin: var(--s-4) var(--s-1) 0; font-size: var(--fs-13); color: var(--text-2); line-height: 1.45; }
 .swap-check { color: var(--accent); }
@@ -925,10 +930,12 @@ function render() {
     var cur = setsOn(state.log, name, today);
     var isDone = cur.length >= x.sets;
     if (isDone) doneCount++;
-    var val = drafts[name] || prefill(state.log, name, today);
+    var draft = drafts[name];
+    var val = draft || prefill(state.log, name, today);
+    var reps = !draft && val.r === '' ? x.lo : val.r;
 
     var w = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', placeholder: '0', 'aria-label': name + ' weight in lb', value: val.w });
-    var r = h('input', { type: 'number', inputmode: 'numeric', step: '1', min: '1', placeholder: String(x.lo), 'aria-label': name + ' reps', value: val.r });
+    var r = h('input', { type: 'number', inputmode: 'numeric', step: '1', min: '1', 'aria-label': name + ' reps', value: reps });
     var keep = function () { drafts[name] = { w: w.value, r: r.value }; };
     w.addEventListener('input', keep); r.addEventListener('input', keep);
 
@@ -939,7 +946,7 @@ function render() {
           class: 'stepper-btn',
           'aria-label': dir + ' ' + label + ' by ' + Math.abs(delta),
           onclick: function () {
-            var next = Math.max(minVal, Math.round(((parseFloat(input.value) || 0) + delta) * 100) / 100);
+            var next = Math.max(minVal, (parseFloat(input.value) || 0) + delta);
             input.value = next;
             keep();
           }
@@ -947,7 +954,7 @@ function render() {
       };
       return h('div', { class: 'stepper' },
         stepBtn(-by, 'Decrease'),
-        h('div', { class: 'stepper-field' }, input, h('span', { class: 'stepper-unit', 'aria-hidden': 'true' }, unit)),
+        h('label', { class: 'stepper-field' }, input, h('span', { class: 'stepper-unit', 'aria-hidden': 'true' }, unit)),
         stepBtn(by, 'Increase'));
     };
 
@@ -978,7 +985,7 @@ function render() {
         titleEl,
         h('span', { class: 'ex-target' }, isDone ? svg('M5 13l4 4L19 7') : null, x.target)),
       h('div', { class: 'ex-last' },
-        h('span', null, last ? 'Last ' + nice(last.d) + ' · ' + last.sets.map(fmtSet).join(' · ') : 'First time logging this lift'),
+        h('span', null, last ? 'Last ' + nice(last.d) + ' · ' + last.sets.map(fmtSet).join(' · ') : 'No earlier session'),
         shouldAddWeight(last, x) ? h('span', { class: 'badge-up' }, svg(['M12 19V5', 'M6 11l6-6 6 6']), 'Add weight') : null),
       cur.length ? h('div', { class: 'ex-sets' }, cur.map(function (s, idx) {
         return h('button', {
