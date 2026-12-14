@@ -396,6 +396,13 @@ test('bikes: nearest first, with believable distances', () => {
   assert(Math.abs(o.x) < 0.01 && o.y > 100 && o.y < 120, 'north offset ' + JSON.stringify(o));
 });
 
+test('bikes: saved station info drops null and wrong-shaped rows', () => {
+  const b = logic('bikes.html');
+  const ok = ['1', 'A St', 40.7, -74];
+  assert.deepEqual(plain(b.validInfo([null, ok, [2, 'x', 1, 1], ['3', 'B', 'n', 1], 'junk'])), [ok]);
+  assert.deepEqual(plain(b.validInfo(null)), []);
+});
+
 test('bikes: a wrong-shaped download is an error, not an empty map', () => {
   const b = logic('bikes.html');
   assert.throws(() => b.compactInfo({ error: 'rate limited' }), /expected format/);

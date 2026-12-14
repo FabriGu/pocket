@@ -1656,14 +1656,12 @@ function render() {
         body = h('div', { class: 'arr-list' }, list.map(function (a) {
           var m = minutes(a.time, now);
           var express = /X$/.test(a.route);
-          var subText = m === 0
-            ? (express ? 'Express · Arriving' : 'Arriving')
-            : (express ? 'Express · ' + fmtClock(a.time) : fmtClock(a.time));
+          // The direction is already the group header; the row title is the time.
           return h('div', { class: 'arr-row' },
             bullet(a.route, false),
             h('div', { class: 'arr-info' },
-              h('span', { class: 'arr-dest' }, label),
-              h('span', { class: 'arr-clock' }, subText)),
+              h('span', { class: 'arr-dest num' }, m === 0 ? 'Arriving' : fmtClock(a.time)),
+              express ? h('span', { class: 'arr-clock' }, 'Express') : null),
             h('div', { class: 'arr-eta' },
               m === 0
                 ? h('span', { class: 'num arr-now' }, 'now')

@@ -621,7 +621,9 @@ body {
   gap: var(--s-4);
 }
 .strings-wrap { text-align: center; }
+#strings { gap: 2px; }   /* six 44px targets must fit at 320px wide */
 #strings button {
+  min-width: 44px;
   min-height: 48px;
   font-family: var(--font-round);
   font-size: var(--fs-15);
@@ -916,14 +918,16 @@ async function start() {
   try {
     // The phone's voice processing treats a sustained string as noise and fades it out.
     s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (my !== session) throw new Error('stopped while starting');
     c = new (window.AudioContext || window.webkitAudioContext)();
+    stream = s; ctx = c;   // so Cancel releases them even if resume() never settles
     await c.resume();
     if (my !== session) throw new Error('stopped while starting');
     var a = c.createAnalyser();
     a.fftSize = 4096;
     buf = new Float32Array(a.fftSize);
     c.createMediaStreamSource(s).connect(a);
-    stream = s; ctx = c; analyser = a; pending = false;
+    analyser = a; pending = false;
     syncChrome();
     show(0);
     loop();

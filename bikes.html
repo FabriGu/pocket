@@ -830,6 +830,13 @@ function compactInfo(json) {
   }).map(function (s) { return [s.station_id, s.name.slice(0, 80), s.lat, s.lon]; });
 }
 
+// Saved compact info is re-checked: a bad row would crash joinStatus on every open.
+function validInfo(rows) {
+  return Array.isArray(rows) ? rows.filter(function (r) {
+    return Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string' && Number.isFinite(r[2]) && Number.isFinite(r[3]);
+  }) : [];
+}
+
 // Compact info + station_status.json -> one row per installed station.
 // num_bikes_available counts e-bikes too, so classic = bikes - ebikes.
 function joinStatus(info, statusJson) {
@@ -977,7 +984,10 @@ async function getJson(name) {
 function loadSaved() {
   try {
     var s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    if (Array.isArray(s.info) && Number.isFinite(s.infoAt)) { info = s.info; infoAt = s.infoAt; }
+    if (Array.isArray(s.info) && Number.isFinite(s.infoAt)) {
+      var ok = validInfo(s.info);
+      if (ok.length) { info = ok; infoAt = ok.length === s.info.length ? s.infoAt : 0; }   // bad rows: download again
+    }
     if (s.here && Number.isFinite(s.here.lat) && Number.isFinite(s.here.lon)) {
       here = s.here;
       hereNote = 'last known place';
@@ -1064,45 +1074,42 @@ function focusSearch() {
   el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
 }
 
+var bannerKey = '';
+function setBanner(cls, msg, label, onclick) {
+  var el = $('banner'), key = cls + '|' + msg + '|' + label;
+  if (key === bannerKey) return;   // unchanged: keep the node, and keyboard focus on its button
+  bannerKey = key;
+  el.className = cls;
+  el.replaceChildren.apply(el, msg ? [h('div', { class: 'banner-row' },
+    h('span', { class: 'banner-msg' }, msg),
+    h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: onclick }, label))] : []);
+}
+
 function renderBanner(age, hasQuery) {
-  var el = $('banner');
-  el.className = 'banner';
   var isOffline = navigator.onLine === false;
   if ((problem || isOffline) && stations.length) {
     var msg = (problem === 'offline' || (!problem && isOffline))
       ? 'You\'re offline. Showing counts from ' + fmtAge(Math.max(0, age)) + ' ago.'
       : 'Refresh failed: ' + problem + '.';
-    if (!problem && isOffline) el.className = 'banner is-warn';
-    el.replaceChildren(h('div', { class: 'banner-row' },
-      h('span', { class: 'banner-msg' }, msg),
-      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: function () { refresh(true); } }, 'Retry')));
+    setBanner(!problem && isOffline ? 'banner is-warn' : 'banner', msg, 'Retry', function () { refresh(true); });
     return;
   }
   if (!problem && age > 300 && stations.length) {
-    el.className = 'banner is-warn';
-    el.replaceChildren(h('div', { class: 'banner-row' },
-      h('span', { class: 'banner-msg' }, 'Counts are ' + Math.floor(age / 60) + ' min old and may be out of date.'),
-      h('button', { type: 'button', class: 'btn btn-secondary btn-sm', onclick: function () { refresh(true); } }, 'Refresh')));
+    setBanner('banner is-warn', 'Counts are ' + Math.floor(age / 60) + ' min old and may be out of date.', 'Refresh', function () { refresh(true); });
     return;
   }
   if (!hasQuery && here && stations.length && (locState === 'denied' || locState === 'timeout' || locState === 'unavailable')) {
-    el.className = 'banner is-warn';
     var isDenied = locState === 'denied';
     var locMsg = isDenied
       ? 'Location is off — showing your last known place.'
       : locState === 'timeout'
         ? 'Location timed out — showing your last known place.'
         : 'Location unavailable — showing your last known place.';
-    el.replaceChildren(h('div', { class: 'banner-row' },
-      h('span', { class: 'banner-msg' }, locMsg),
-      h('button', {
-        type: 'button',
-        class: 'btn btn-secondary btn-sm',
-        onclick: isDenied ? function () { $('loc-sheet').showModal(); } : retryLocate
-      }, isDenied ? 'How to enable' : 'Try again')));
+    setBanner('banner is-warn', locMsg, isDenied ? 'How to enable' : 'Try again',
+      isDenied ? function () { $('loc-sheet').showModal(); } : retryLocate);
     return;
   }
-  el.replaceChildren();
+  setBanner('banner', '', '', null);
 }
 
 function renderEmpty(q) {
@@ -1214,7 +1221,9 @@ function renderStationRow(s, i, mapShown) {
         type: 'button',
         class: 'station-main',
         'aria-pressed': String(isSel),
-        'aria-label': 'Station ' + (i + 1) + ', ' + s.name + (s.dist != null ? ', ' + fmtDist(s.dist) : '') + ', tap to highlight on map',
+        'aria-label': 'Station ' + (i + 1) + ', ' + s.name + (s.dist != null ? ', ' + fmtDist(s.dist) : '') + ', ' +
+          (s.off ? 'out of service' : s.bikes + ' classic, ' + s.ebikes + (s.ebikes === 1 ? ' e-bike, ' : ' e-bikes, ') + s.docks + (s.docks === 1 ? ' dock' : ' docks')) +
+          ', tap to highlight on map',
         onclick: function () {
           selectedId = selectedId === s.id ? null : s.id;
           render();
@@ -1261,7 +1270,8 @@ function renderMapFoot(rows) {
     }, svg(ICONS.close))));
 }
 
-function render() {
+// Status line and banner: the only parts that change as the counts age.
+function renderAge() {
   var age = statusAt ? Math.max(0, Math.round((Date.now() - statusAt) / 1000)) : -1;
   var bits = [], tone = '';
 
@@ -1288,6 +1298,11 @@ function render() {
   else if (!here && locState === 'unsupported') bits.push('No location');
 
   setStatus(bits.join(' · ') || 'Loading…', tone);
+  renderBanner(age, !!$('q').value.trim());
+}
+
+function render() {
+  renderAge();
 
   var refBtn = $('refresh');
   refBtn.disabled = loading;
@@ -1300,8 +1315,6 @@ function render() {
   var q = $('q').value;
   var hasQuery = !!q.trim();
   $('clear-q').hidden = !q.length;
-
-  renderBanner(age, hasQuery);
 
   var matches = hasQuery ? searchByName(stations, q) : [];
   var rows = hasQuery ? matches.slice(0, 15).map(function (s) {
@@ -1475,7 +1488,7 @@ window.addEventListener('online', function () { if (problem === 'offline' || Dat
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'visible' && Date.now() - fetchedAt > 60000) refresh();
 });
-setInterval(function () { if (document.visibilityState === 'visible' && !loading) render(); }, 10000);
+setInterval(function () { if (document.visibilityState === 'visible' && !loading) renderAge(); }, 10000);
 
 loadSaved();
 refresh();

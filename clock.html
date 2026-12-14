@@ -836,6 +836,7 @@ function draw() {
     if (isLocked) cls += ' is-locked';
     el.className = cls;
     el.setAttribute('aria-pressed', String(isOn));
+    el.setAttribute('aria-label', (i ? 'Bottom' : 'Top') + ' player, ' + timeText + (isFlag ? ', out of time' : isPausedTurn ? ', paused' : ''));
 
     if (isFlag) {
       badge.hidden = false;
@@ -936,23 +937,32 @@ function step(at) {
 }
 
 sides.forEach(function (el, i) {
+  var handledAt = -1e9;   // pointerdown/keydown already pressed; skip the click that follows
+  function act(at) {
+    if (paused) return;
+    step(at);
+    clock = press(clock, i);
+    draw(); wake();
+  }
   // pointerdown, not click: the clock must switch the instant a finger lands.
   el.addEventListener('pointerdown', function (e) {
     e.preventDefault();
-    if (paused) return;
+    handledAt = performance.now();
     // Charge time up to when the finger landed, not when this handler got to run:
     // a tap with 20 ms left must not lose to a slow frame.
-    step(e.timeStamp > last && e.timeStamp <= performance.now() ? e.timeStamp : 0);
-    clock = press(clock, i);
-    draw(); wake();
+    act(e.timeStamp > last && e.timeStamp <= performance.now() ? e.timeStamp : 0);
   });
   el.addEventListener('keydown', function (e) {
-    if (e.repeat || (e.key !== ' ' && e.key !== 'Enter')) return;
+    if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
-    if (paused) return;
-    step();
-    clock = press(clock, i);
-    draw(); wake();
+    handledAt = performance.now();
+    if (!e.repeat) act();
+  });
+  el.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') handledAt = performance.now(); });
+  // VoiceOver / Switch Control activate with a bare click and no pointerdown.
+  el.addEventListener('click', function () {
+    if (performance.now() - handledAt < 1000) return;
+    act();
   });
 });
 
