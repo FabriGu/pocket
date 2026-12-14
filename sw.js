@@ -33,10 +33,11 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   const key = url.origin + url.pathname;   // one entry per file, whatever the query string
-  const fresh = caches.open(CACHE).then(cache => fetch(e.request, { cache: 'no-cache' }).then(async r => {
-    if (r.ok) await cache.put(key, r.clone()).catch(err => console.warn('cache not updated:', err));
+  // A cache error must not block the network: cache reads count as misses, writes are best effort.
+  const fresh = fetch(e.request, { cache: 'no-cache' }).then(async r => {
+    if (r.ok) await caches.open(CACHE).then(cache => cache.put(key, r.clone())).catch(err => console.warn('cache not updated:', err));
     return r;
-  }));
+  });
   e.waitUntil(fresh.catch(() => {}));      // stay alive until the cache is refreshed; offline is fine
-  e.respondWith(caches.open(CACHE).then(cache => cache.match(key)).then(hit => hit || fresh));
+  e.respondWith(caches.open(CACHE).then(cache => cache.match(key)).catch(() => null).then(hit => hit || fresh));
 });

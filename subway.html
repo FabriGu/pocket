@@ -1314,7 +1314,8 @@ function parseFeed(buf) {
 }
 
 // Feed route ids for the three shuttles and Staten Island differ from the signs.
-function routeName(id) { return { GS: 'S', FS: 'S', H: 'S', SI: 'SIR' }[id] || id; }
+var ROUTE_ALIAS = Object.assign(Object.create(null), { GS: 'S', FS: 'S', H: 'S', SI: 'SIR' });   // keyed by feed text
+function routeName(id) { return ROUTE_ALIAS[id] || id; }
 
 // Next trains at one station from several parsed feeds: {N: [{route, time}], S: [...]}.
 // Stop ids in the feed are the station id plus N or S.

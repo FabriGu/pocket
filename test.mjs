@@ -168,6 +168,13 @@ test('gym: local date, not UTC', () => {
 // ---- subway -----------------------------------------------------------------
 // tests/gtfs-*.bin are real MTA feeds saved 2026-12-09.
 const feedFile = f => new Uint8Array(read(f, null));
+test('subway: a feed route id named like an Object method passes through as text', () => {
+  const s = logic('subway.html');
+  assert.equal(s.routeName('constructor'), 'constructor');
+  assert.equal(s.routeName('GS'), 'S');
+  assert.equal(s.routeName('A'), 'A');
+});
+
 const stationText = () => read('subway.html').match(/<script id="stations" type="text\/plain">([\s\S]*?)<\/script>/)[1];
 
 test('subway: station list parses, ids unique, every feed name is real', () => {

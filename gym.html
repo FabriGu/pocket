@@ -849,6 +849,7 @@ function load() {
     // Set the unreadable data aside so the next save cannot overwrite the only copy.
     try {
       localStorage.setItem(KEY + '.corrupt', rawStored);
+      localStorage.setItem(KEY, JSON.stringify(state));   // copy is safe: start a readable log so logging and Import work again
       banner('Saved log could not be read (' + why + '). A copy was kept; import your last export.');
     } catch (e) {
       blocked = 'Saved log could not be read (' + why + ') and could not be copied aside. Saving is off so it is not overwritten. Tap Export to get the raw data out.';
@@ -924,7 +925,8 @@ function render() {
 
   var cards = def.ex.map(function (x, i) {
     var slot = day + '.' + i;
-    var curIdx = state.pick[slot] % x.opts.length || 0;
+    var p = state.pick[slot];   // stored data: a bad index must not log a set with no exercise name
+    var curIdx = Number.isInteger(p) && p >= 0 ? p % x.opts.length : 0;
     var name = x.opts[curIdx];
     var last = lastTime(state.log, name, today);
     var cur = setsOn(state.log, name, today);
@@ -1040,10 +1042,13 @@ function render() {
   $('import').disabled = !!blocked;
 }
 
+// Export what is stored now, not this page's startup copy: another open copy may have logged since.
+function freshLog() { try { return readStored().log; } catch (e) { return state.log; } }
+
 async function doExport() {
   var raw = blocked && rawStored !== null;   // unreadable log: hand over exactly what is stored
   var name = 'gym-log-' + (raw ? 'raw-' : '') + ymd(new Date()) + '.json';
-  var text = raw ? rawStored : JSON.stringify({ app: 'pocket.gym', v: 1, exported: new Date().toISOString(), log: state.log }, null, 1);
+  var text = raw ? rawStored : JSON.stringify({ app: 'pocket.gym', v: 1, exported: new Date().toISOString(), log: freshLog() }, null, 1);
   var file = new File([text], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
