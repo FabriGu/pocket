@@ -932,7 +932,11 @@ function openPresetSheet() {
 
 function step(at) {
   var now = at || performance.now();
-  if (running()) { clock = tick(clock, now - last); draw(); if (clock.flag >= 0) wake(); }
+  if (running()) {
+    clock = tick(clock, now - last); draw();
+    // The pad's own label says it too, but VoiceOver may be on the other pad.
+    if (clock.flag >= 0) { wake(); toast((clock.flag ? 'Bottom' : 'Top') + ' player is out of time'); }
+  }
   last = now;
 }
 
@@ -958,6 +962,8 @@ sides.forEach(function (el, i) {
     handledAt = performance.now();
     if (!e.repeat) act();
   });
+  // A long press releases more than 1 s after pointerdown; its click must still be skipped.
+  el.addEventListener('pointerup', function () { handledAt = performance.now(); });
   el.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') handledAt = performance.now(); });
   // VoiceOver / Switch Control activate with a bare click and no pointerdown.
   el.addEventListener('click', function () {

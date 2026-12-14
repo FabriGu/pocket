@@ -829,6 +829,11 @@ function compactInfo(json) {
     return s && typeof s.station_id === 'string' && typeof s.name === 'string' && Number.isFinite(s.lat) && Number.isFinite(s.lon);
   }).map(function (s) { return [s.station_id, s.name.slice(0, 80), s.lat, s.lon]; });
 }
+function compactInfoNonEmpty(json) {
+  var rows = compactInfo(json);
+  if (!rows.length) throw new Error('station list is empty');   // keep the saved list instead
+  return rows;
+}
 
 // Saved compact info is re-checked: a bad row would crash joinStatus on every open.
 function validInfo(rows) {
@@ -1049,11 +1054,13 @@ async function refresh(manual) {
   render();
   try {
     if (!info || Date.now() - infoAt > INFO_MAX_AGE_MS) {
-      try { info = compactInfo(await getJson('station_information')); infoAt = Date.now(); }
+      try { info = compactInfoNonEmpty(await getJson('station_information')); infoAt = Date.now(); }
       catch (e) { if (!info) throw e; console.warn('using saved station list:', e); }
     }
     var status = await getJson('station_status');
-    stations = joinStatus(info, status);
+    var joined = joinStatus(info, status);
+    if (!joined.length) throw new Error('no stations in the feed');
+    stations = joined;
     fetchedAt = Date.now();
     // Age is counted from when Citi Bike built the snapshot, not from when we downloaded it.
     statusAt = Number.isFinite(status.last_updated) ? Math.min(fetchedAt, status.last_updated * 1000) : fetchedAt;
@@ -1089,13 +1096,13 @@ function renderBanner(age, hasQuery) {
   var isOffline = navigator.onLine === false;
   if ((problem || isOffline) && stations.length) {
     var msg = (problem === 'offline' || (!problem && isOffline))
-      ? 'You\'re offline. Showing counts from ' + fmtAge(Math.max(0, age)) + ' ago.'
+      ? 'You\'re offline. Showing the last counts.'
       : 'Refresh failed: ' + problem + '.';
     setBanner(!problem && isOffline ? 'banner is-warn' : 'banner', msg, 'Retry', function () { refresh(true); });
     return;
   }
   if (!problem && age > 300 && stations.length) {
-    setBanner('banner is-warn', 'Counts are ' + Math.floor(age / 60) + ' min old and may be out of date.', 'Refresh', function () { refresh(true); });
+    setBanner('banner is-warn', 'Counts are over 5 min old and may be out of date.', 'Refresh', function () { refresh(true); });
     return;
   }
   if (!hasQuery && here && stations.length && (locState === 'denied' || locState === 'timeout' || locState === 'unavailable')) {
@@ -1220,6 +1227,7 @@ function renderStationRow(s, i, mapShown) {
     ? h('button', {
         type: 'button',
         class: 'station-main',
+        'data-id': s.id,
         'aria-pressed': String(isSel),
         'aria-label': 'Station ' + (i + 1) + ', ' + s.name + (s.dist != null ? ', ' + fmtDist(s.dist) : '') + ', ' +
           (s.off ? 'out of service' : s.bikes + ' classic, ' + s.ebikes + (s.ebikes === 1 ? ' e-bike, ' : ' e-bikes, ') + s.docks + (s.docks === 1 ? ' dock' : ' docks')) +
@@ -1227,6 +1235,8 @@ function renderStationRow(s, i, mapShown) {
         onclick: function () {
           selectedId = selectedId === s.id ? null : s.id;
           render();
+          var again = $('list').querySelector('.station-main[data-id="' + CSS.escape(s.id) + '"]');
+          if (again) again.focus({ preventScroll: true });
         }
       }, badge, infoEl)
     : h('div', { class: 'station-main' }, badge, infoEl);

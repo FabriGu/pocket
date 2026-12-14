@@ -407,6 +407,8 @@ test('bikes: a wrong-shaped download is an error, not an empty map', () => {
   const b = logic('bikes.html');
   assert.throws(() => b.compactInfo({ error: 'rate limited' }), /expected format/);
   assert.throws(() => b.joinStatus([], {}), /expected format/);
+  // an empty catalog must not replace the saved one
+  assert.throws(() => b.compactInfoNonEmpty({ data: { stations: [{ station_id: 1 }] } }), /empty/);
 });
 
 test('bikes: search, distance text, colour level', () => {

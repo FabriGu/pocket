@@ -1676,7 +1676,7 @@ function render() {
       }
 
       return h('div', { class: 'dir-group' },
-        h('div', { class: 'dir-label' }, label),
+        h('div', { class: 'dir-label', role: 'heading', 'aria-level': '3' }, label),
         body);
     };
 

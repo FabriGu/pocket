@@ -928,6 +928,15 @@ async function start() {
     buf = new Float32Array(a.fftSize);
     c.createMediaStreamSource(s).connect(a);
     analyser = a; pending = false;
+    s.getAudioTracks().forEach(function (t) {
+      t.onended = function () {
+        if (my !== session) return;
+        stop();
+        errorLabel = 'Microphone lost';
+        $('msg').textContent = 'The microphone stopped. Tap Start to listen again.';
+        syncChrome();
+      };
+    });
     syncChrome();
     show(0);
     loop();
